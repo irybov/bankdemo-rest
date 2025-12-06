@@ -568,7 +568,7 @@ class AuthControllerTest {
 			.andExpect(jsonPath("$.length()", equalTo(2)))
 			.andExpect(jsonPath("$").isArray())
 		    .andExpect(result -> assertTrue
-		    		(result.getResolvedException() instanceof MethodArgumentNotValidException).isTrue());
+		    		(result.getResolvedException() instanceof MethodArgumentNotValidException));
 	}
 	
     @AfterAll

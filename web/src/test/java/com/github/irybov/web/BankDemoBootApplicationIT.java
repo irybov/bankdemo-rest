@@ -668,7 +668,7 @@ public class BankDemoBootApplicationIT {
 				.andExpect(jsonPath("$.length()", equalTo(2)))
 				.andExpect(jsonPath("$").isArray())
 			    .andExpect(result -> assertTrue
-			    		(result.getResolvedException() instanceof MethodArgumentNotValidException).isTrue());
+			    		(result.getResolvedException() instanceof MethodArgumentNotValidException));
 		}
 		
 	}
@@ -1145,7 +1145,7 @@ public class BankDemoBootApplicationIT {
 							("New password should be 10-60 symbols length")))
 				    .andExpect(result -> 
 				      	assertTrue(result.getResolvedException() 
-				      		instanceof MethodArgumentNotValidException).isTrue());
+				      		instanceof MethodArgumentNotValidException));
 /*					.andExpect(model().size(1))
 					.andExpect(model().errorCount(2))
 					.andExpect(model().attributeExists("password"))

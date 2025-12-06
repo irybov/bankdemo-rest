@@ -27,6 +27,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.task.DelegatingSecurityContextAsyncTaskExecutor;
 import org.springframework.web.client.DefaultResponseErrorHandler;
 import org.springframework.web.client.RestTemplate;
 
@@ -81,7 +82,7 @@ public class WebAppConfig {
         executor.setMaxPoolSize(cores * 5);
         executor.setQueueCapacity(cores * 10);
     	executor.initialize();
-    	return executor;
+    	return new DelegatingSecurityContextAsyncTaskExecutor(executor);
     }
     
     @Bean
