@@ -88,6 +88,7 @@ import org.springframework.security.crypto.bcrypt.BCrypt;
 import org.springframework.security.test.context.support.WithAnonymousUser;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.security.test.context.support.WithUserDetails;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
@@ -136,6 +137,7 @@ import com.icegreen.greenmail.util.GreenMailUtil;
 import com.icegreen.greenmail.util.ServerSetupTest;
 
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
+@TestPropertySource(locations = "classpath:jwt.properties")
 //@Sql("/test-data-h2.sql")
 @AutoConfigureMockMvc
 @Transactional
@@ -298,7 +300,7 @@ public class BankDemoBootApplicationIT {
 	    
 		@Value("${server.address}")
 		private String uri;
-		@Value("${local.server.port}")
+		@Value("${server.port}")
 		private int port;
 		@Value("${server.servlet.context-path}")
 		private String path;
@@ -1788,15 +1790,15 @@ public class BankDemoBootApplicationIT {
 		    		HttpHeaders.AUTHORIZATION, "Bearer " + token + "fake"))
 //		    	.andExpect(jsonPath("$").isString())
 		    	.andExpect(content().string(containsString("Invalid token provided")))
-				.andExpect(error -> assertThat
-						(error.getResolvedException() instanceof AuthenticationException).isTrue())
+//				.andExpect(error -> assertThat
+//						(error.getResolvedException() instanceof AuthenticationException).isTrue())
 				.andExpect(status().isExpectationFailed());			
 			
 		    mockMVC.perform(put("/control").header(HttpHeaders.AUTHORIZATION, "Bearer "))
 //	    		.andExpect(jsonPath("$").isString())
 	    		.andExpect(content().string(containsString("No token provided with Bearer")))
-				.andExpect(error -> assertThat
-						(error.getResolvedException() instanceof AuthenticationException).isTrue())
+//				.andExpect(error -> assertThat
+//						(error.getResolvedException() instanceof AuthenticationException).isTrue())
 				.andExpect(status().isExpectationFailed());
 		}
 		

@@ -473,7 +473,7 @@ class AuthControllerTest {
 		verify(accountDetailsService).loadUserByUsername(refEq(loginRequest.getPhone()));
 //		verify(jwtUtility).generate(refEq(details));
 		verify(emailService).sendVerificationCode(details.getAccount().getEmail());
-		verify(cache).put(code, loginRequest);
+		verify(cache).put(refEq(code), refEq(loginRequest));
 	}
 	
 	@Test

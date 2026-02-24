@@ -79,7 +79,7 @@ xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xs
         			<parallel>classes</parallel>
         			<useUnlimitedThreads>true</useUnlimitedThreads>
 <!--            			<threadCount>1</threadCount> -->
-			        <skipTests>false</skipTests>
+			        <skipTests>${tests.skip}</skipTests>
 			    </configuration>
 	        </plugin>
 		</plugins>
