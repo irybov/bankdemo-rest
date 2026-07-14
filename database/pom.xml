@@ -6,7 +6,7 @@ xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/x
 	<parent>
 		 <groupId>com.github.irybov</groupId>
 		 <artifactId>bankdemo-rest</artifactId>
-		 <version>1.0.0-FINAL</version>
+		 <version>1.0.8-FINAL</version>
 <!--     <relativePath>../bankdemo-rest/pom.xml</relativePath> -->
 	</parent>
 	

@@ -91,7 +91,7 @@ public class LoginListener {
 					.createdAt(OffsetDateTime.now());
 				
 				Login failure = null;
-				template.setReadOnly(true);
+//				template.setReadOnly(true);
 				if(impl.equals("JPA")) {
 					failure = template.execute(status ->  {
 						return loginJPA.saveAndFlush(builder.build());
@@ -102,7 +102,7 @@ public class LoginListener {
 						return loginDAO.saveLogin(builder.build());
 					});
 				}
-				template.setReadOnly(false);
+//				template.setReadOnly(false);
 				
 				if(failure.getAccount() != null) {lockAccount(failure.getAccount().getId());}
 			}
