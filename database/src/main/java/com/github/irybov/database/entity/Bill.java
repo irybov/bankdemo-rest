@@ -27,12 +27,13 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Bill {
 
-	@EqualsAndHashCode.Exclude
+//	@EqualsAndHashCode.Exclude
 	@Id
 	@GeneratedValue(strategy=GenerationType.IDENTITY)
 	@Column(updatable = false)
 	private Integer id;
 
+	@EqualsAndHashCode.Exclude
 	@Column(updatable = false)
 	private OffsetDateTime createdAt;
 	

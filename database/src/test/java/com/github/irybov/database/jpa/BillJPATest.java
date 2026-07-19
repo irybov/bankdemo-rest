@@ -76,7 +76,7 @@ class BillJPATest {
     @AfterAll
     void clear() {
     	bill = null;
-    	template.executeWithoutResult(status ->  {accountJPA.deleteById(account.getId());});
+    	template.executeWithoutResult(status ->  {accountJPA.delete(account);});
     	account = null;
     }
 	

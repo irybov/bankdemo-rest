@@ -453,11 +453,10 @@ class AuthControllerTest {
 		String code = "1234";
 		
 		LoginRequest loginRequest = new LoginRequest("0000000000", "superadmin");
-		UsernamePasswordAuthenticationToken auth = new UsernamePasswordAuthenticationToken
-				(loginRequest.getPhone(), loginRequest.getPassword());
+		UsernamePasswordAuthenticationToken auth = new UsernamePasswordAuthenticationToken(loginRequest.getPhone(), loginRequest.getPassword());
 		
 		doReturn(auth).when(authenticationManager).authenticate(refEq(auth));
-		doReturn(details).when(accountDetailsService).loadUserByUsername(refEq(loginRequest.getPhone()));
+		doReturn(details).when(accountDetailsService).loadUserByUsername(loginRequest.getPhone());
 //		doReturn(new String("XXL")).when(jwtUtility).generate(refEq(details));
 		doReturn(code).when(emailService).sendVerificationCode(details.getAccount().getEmail());
 		doNothing().when(cache).put(code, loginRequest);
@@ -470,7 +469,7 @@ class AuthControllerTest {
 			.andExpect(content().string("Check your email"));
 		
 		verify(authenticationManager).authenticate(refEq(auth));
-		verify(accountDetailsService).loadUserByUsername(refEq(loginRequest.getPhone()));
+		verify(accountDetailsService).loadUserByUsername(loginRequest.getPhone());
 //		verify(jwtUtility).generate(refEq(details));
 		verify(emailService).sendVerificationCode(details.getAccount().getEmail());
 		verify(cache).put(refEq(code), refEq(loginRequest));
@@ -480,8 +479,7 @@ class AuthControllerTest {
 	void wrong_password() throws Exception {
 		
 		LoginRequest loginRequest = new LoginRequest("0000000000", "localadmin");
-		UsernamePasswordAuthenticationToken auth = new UsernamePasswordAuthenticationToken
-				(loginRequest.getPhone(), loginRequest.getPassword());
+		UsernamePasswordAuthenticationToken auth = new UsernamePasswordAuthenticationToken(loginRequest.getPhone(), loginRequest.getPassword());
 		
 		doThrow(new BadCredentialsException("Bad credentials"))
 			.when(authenticationManager).authenticate(refEq(auth));

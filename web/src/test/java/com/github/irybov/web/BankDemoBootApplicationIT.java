@@ -325,102 +325,6 @@ public class BankDemoBootApplicationIT {
 			accountRequest.setEmail(accountRequest.getSurname().toLowerCase() + mailbox);
 			return accountRequest;
 		}
-	
-/*		@Test
-		void can_get_start_html() throws Exception {
-			
-	        mockMVC.perform(get("/home"))
-	        	.andExpect(status().isOk())
-	        	.andExpect(content().string(containsString("Welcome!")))
-	        	.andExpect(view().name("auth/home"));
-		}*/
-		
-/*		@Test
-		void can_get_registration_form() throws Exception {
-
-	        mockMVC.perform(get("/register"))
-		        .andExpect(status().isOk())
-		        .andExpect(content().string(containsString("Registration")))
-		        .andExpect(model().size(1))
-		        .andExpect(model().attribute("account", any(AccountRequest.class)))
-		        .andExpect(view().name("auth/register"));
-		}*/
-	
-/*		@Test
-		void can_get_login_form() throws Exception {
-			
-	        mockMVC.perform(get("/login"))
-		        .andExpect(status().isOk())
-		        .andExpect(content().string(containsString("Log In")))
-		        .andExpect(view().name("auth/login"));
-		}*/
-		
-/*		@WithMockUser(username = "0000000000", roles = "ADMIN")
-		@Test
-		void can_get_menu_html() throws Exception {
-			
-			String roles = authentication().getAuthorities().toString();
-			assertThat(authentication().getName()).isEqualTo(PHONE);
-			assertThat(roles).isEqualTo("[ROLE_ADMIN]");
-
-			mockMVC.perform(get("/success").with(csrf()))
-				.andExpect(status().isOk())
-				.andExpect(authenticated())
-				.andExpect(content().string(containsString("Welcome!")))
-				.andExpect(content().string(containsString("Admin Adminov")))
-				.andExpect(content().string(containsString("[ROLE_ADMIN]")))
-		        .andExpect(model().size(1))
-		        .andExpect(model().attribute("account", any(AccountResponse.class)))
-		        .andExpect(view().name("auth/success"));
-		}*/
-		
-/*		@Test
-		void correct_user_creds() throws Exception {
-			
-			Account account = null;
-			if(accountService instanceof AccountServiceJPA) {
-				account = jpa.findByPhone(PHONE).get();
-				account.setPassword(BCrypt.hashpw(account.getPassword(), BCrypt.gensalt(4)));
-				jpa.saveAndFlush(account);
-			}
-			else if(accountService instanceof AccountServiceDAO) {
-				account = dao.getAccount(PHONE);
-				account.setPassword(BCrypt.hashpw(account.getPassword(), BCrypt.gensalt(4)));
-				dao.updateAccount(account);
-			}
-
-			mockMVC.perform(formLogin("/auth").user("phone", PHONE).password("superadmin"))
-				.andExpect(authenticated())
-				.andExpect(status().is3xxRedirection())
-				.andExpect(redirectedUrl("/success"));
-		}*/
-		
-/*		@Test
-		void wrong_user_creds() throws Exception {
-			
-			mockMVC.perform(formLogin("/auth").user("phone", "9999999999").password("localadmin"))
-				.andExpect(status().is3xxRedirection())
-				.andExpect(redirectedUrl("/login?error=true"));
-		}*/
-		
-/*		@WithMockUser(username = "9999999999")
-		@Test
-		void entity_not_found() throws Exception {
-			
-			String phone = authentication().getName();			
-			assertThat(phone).isEqualTo("9999999999");
-			
-			mockMVC.perform(get("/success"))
-				.andExpect(authenticated())
-				.andExpect(status().is3xxRedirection())
-				.andExpect(redirectedUrl("/home"));
-		}*/
-		
-/*		@Test
-		void unauthorized_denied() throws Exception {
-			mockMVC.perform(get("/success")).andExpect(status().isUnauthorized());
-			mockMVC.perform(post("/confirm")).andExpect(status().isForbidden());			
-		}*/
 		
 		@Test
 		void accepted_registration() throws Exception {
@@ -580,6 +484,7 @@ public class BankDemoBootApplicationIT {
 		@Test
 		void correct_creds() throws Exception {
 			
+			cache.invalidateAll();
 			greenMail.purgeEmailFromAllMailboxes();
 			
 			hashPassword(PHONE, "superadmin");			
@@ -595,7 +500,6 @@ public class BankDemoBootApplicationIT {
 			List<String> keys = new ArrayList<>(map.keySet());
 			String code = keys.get(0);
 			AccountDetails details = accountDetailsService.loadUserByUsername(loginRequest.getPhone());
-//			cache.invalidateAll();
 			
 			Awaitility.await().untilAsserted(() -> {
 				assertEquals(true, greenMail.isRunning());

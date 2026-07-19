@@ -81,7 +81,7 @@ class LoginJPATest {
     void clear() {
     	template.executeWithoutResult(status ->  {
     		loginJPA.deleteAll(logins);
-    		accountJPA.deleteById(account.getId());
+    		accountJPA.delete(account);
     	});
     	account = null;
     	logins = null;
