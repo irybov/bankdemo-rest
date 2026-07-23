@@ -25,107 +25,43 @@ import org.springframework.core.env.Environment;
 import org.springframework.http.HttpHeaders;
 import org.springframework.util.StringUtils;
 
-import springfox.documentation.builders.ApiInfoBuilder;
-import springfox.documentation.builders.PathSelectors;
-import springfox.documentation.builders.RequestHandlerSelectors;
-import springfox.documentation.service.ApiInfo;
-import springfox.documentation.service.ApiKey;
-import springfox.documentation.service.AuthorizationScope;
-import springfox.documentation.service.BasicAuth;
-import springfox.documentation.service.Contact;
-import springfox.documentation.service.HttpAuthenticationScheme;
-import springfox.documentation.service.SecurityReference;
-import springfox.documentation.service.SecurityScheme;
-import springfox.documentation.spi.DocumentationType;
-import springfox.documentation.spi.service.contexts.SecurityContext;
-import springfox.documentation.spring.data.rest.configuration.SpringDataRestConfiguration;
-import springfox.documentation.spring.web.plugins.Docket;
-import springfox.documentation.swagger.web.SecurityConfiguration;
-import springfox.documentation.swagger.web.SecurityConfigurationBuilder;
-import springfox.documentation.swagger2.annotations.EnableSwagger2;
+import io.swagger.v3.oas.models.Components;
+import io.swagger.v3.oas.models.OpenAPI;
+import io.swagger.v3.oas.models.info.Contact;
+import io.swagger.v3.oas.models.info.Info;
+import io.swagger.v3.oas.models.info.License;
+import io.swagger.v3.oas.models.security.SecurityRequirement;
+import io.swagger.v3.oas.models.security.SecurityScheme;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
 
 @Configuration
-@EnableSwagger2
-//@Import(SpringDataRestConfiguration.class)
 public class SwaggerConfig {
-	
-//    public static final String AUTHORIZATION_HEADER = "Authorization";
-    private ApiKey apiKey() {return new ApiKey("JWT", HttpHeaders.AUTHORIZATION, "header");}
 
     @Bean
-    public Docket api() {
-    	
-        HttpAuthenticationScheme authenticationScheme = HttpAuthenticationScheme
-                .JWT_BEARER_BUILDER
-                .name("JWT")
-                .build();
-    	
-//        return new Docket(DocumentationType.SWAGGER_2)
-        return new Docket(DocumentationType.OAS_30)
-          .select()
-          .apis(RequestHandlerSelectors.basePackage("com.github.irybov.web.controller"))
-          .paths(PathSelectors.any())
-          .build()
-          .apiInfo(metaData())
-          .securityContexts(Arrays.asList(securityContext()))
-//          .securitySchemes(Arrays.asList(apiKey()));
-          .securitySchemes(Collections.singletonList(authenticationScheme));
-//          .securitySchemes(Arrays.asList(basicAuthScheme()));
-	}
-    
-/*    @Bean
-    public SecurityConfiguration security() {
-    	return SecurityConfigurationBuilder.builder().enableCsrfSupport(true).build();
-    }*/	
-	private SecurityContext securityContext() {
-		return SecurityContext.builder().securityReferences(defaultAuth()).build();
-//		return SecurityContext.builder()
-//	      .securityReferences(Arrays.asList(basicAuthReference()))
-//	      .build();
-	}	
-//	private SecurityScheme basicAuthScheme() {
-//		return new BasicAuth("basicAuth");
-//	}	
-//	private SecurityReference basicAuthReference() {
-//		return new SecurityReference("basicAuth", new AuthorizationScope[0]);
-//	}
-    private List<SecurityReference> defaultAuth(){
-        AuthorizationScope authorizationScope = new AuthorizationScope("global", "accessEverything");
-        AuthorizationScope[] authorizationScopes = new AuthorizationScope[1];
-        authorizationScopes[0] = authorizationScope;
-        return Arrays.asList(new SecurityReference("JWT", authorizationScopes));
-    }
+    public OpenAPI customOpenAPI() {
+        final String securitySchemeName = "Bearer-JWT";
         
-    private ApiInfo metaData() {
-        return new ApiInfoBuilder()
-                .title("Spring Boot (bank demo)")
-                .description("Swagger configuration for application")
-                .version("0.0.1")
-                .license("Apache 2.0")
-                .licenseUrl("https://www.apache.org/licenses/LICENSE-2.0")
-                .contact(new Contact("Ivan Ryabov", "https://github.com/irybov", "v_cho@list.ru"))
-                .build();
+        return new OpenAPI()
+                .info(new Info()
+                        .title("Spring Boot (bank demo)")
+                        .version("1.1.7")
+                        .description("Swagger configuration for application")
+                        .license(new License().name("Apache 2.0").url("https://springdoc.org"))
+                        .contact(new Contact()
+                                    .name("Ivan Ryabov")
+                                    .email("v_cho@list.ru")
+                                    .url("https://github.com/irybov")))
+                .addSecurityItem(new SecurityRequirement().addList(securitySchemeName))
+                .components(new Components()
+                        .addSecuritySchemes(securitySchemeName, new SecurityScheme()
+                                .name(securitySchemeName)
+                                .type(SecurityScheme.Type.HTTP)
+                                .scheme("bearer")
+                                .bearerFormat("JWT")
+                                .in(SecurityScheme.In.HEADER).name("Authorization")))
+                        .addSecurityItem(new SecurityRequirement()
+                        .addList(securitySchemeName));
     }
-    
-    @Bean
-    public WebMvcEndpointHandlerMapping webEndpointServletHandlerMapping
-    (WebEndpointsSupplier webEndpointsSupplier, ServletEndpointsSupplier servletEndpointsSupplier, 
-    ControllerEndpointsSupplier controllerEndpointsSupplier, EndpointMediaTypes endpointMediaTypes, 
-    CorsEndpointProperties corsProperties, WebEndpointProperties webEndpointProperties, 
-    Environment environment) {
-    	
-            List<ExposableEndpoint<?>> allEndpoints = new ArrayList<>();
-            Collection<ExposableWebEndpoint> webEndpoints = webEndpointsSupplier.getEndpoints();
-            allEndpoints.addAll(webEndpoints);
-            allEndpoints.addAll(servletEndpointsSupplier.getEndpoints());
-            allEndpoints.addAll(controllerEndpointsSupplier.getEndpoints());
-            String basePath = webEndpointProperties.getBasePath();
-            EndpointMapping endpointMapping = new EndpointMapping(basePath);
-            boolean shouldRegisterLinksMapping = this.shouldRegisterLinksMapping(webEndpointProperties, environment, basePath);
-            return new WebMvcEndpointHandlerMapping(endpointMapping, webEndpoints, endpointMediaTypes, corsProperties.toCorsConfiguration(), new EndpointLinksResolver(allEndpoints, basePath), shouldRegisterLinksMapping, null);
-    }
-    private boolean shouldRegisterLinksMapping(WebEndpointProperties webEndpointProperties, Environment environment, String basePath) {
-            return webEndpointProperties.getDiscovery().isEnabled() && (StringUtils.hasText(basePath) || ManagementPortType.get(environment).equals(ManagementPortType.DIFFERENT));
-    }
-	
+
 }

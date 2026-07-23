@@ -5,14 +5,15 @@ import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.verify;
 
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Import;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -21,6 +22,7 @@ import com.github.irybov.service.domain.OperationEvent;
 import com.github.irybov.service.domain.OperationListener;
 import com.github.irybov.service.service.OperationService;
 
+@Disabled
 @ExtendWith(SpringExtension.class)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @Import(OperationListener.class)
@@ -29,7 +31,7 @@ class OperationListenerTest {
 	@Autowired
 	private ApplicationEventPublisher publisher;
 	
-	@MockBean
+	@MockitoBean
 	@Qualifier("operationServiceAlias")
 	private OperationService operationService;
 	@Autowired

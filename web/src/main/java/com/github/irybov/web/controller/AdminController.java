@@ -35,9 +35,9 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import java.util.zip.GZIPOutputStream;
 
-import javax.persistence.EntityNotFoundException;
-import javax.persistence.PersistenceException;
-import javax.servlet.http.HttpServletResponse;
+import jakarta.persistence.EntityNotFoundException;
+import jakarta.persistence.PersistenceException;
+import jakarta.servlet.http.HttpServletResponse;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -73,15 +73,16 @@ import com.github.irybov.service.service.OperationService;
 import com.github.irybov.web.misc.PagebleAPI;
 import com.opencsv.CSVWriter;
 
-import io.swagger.annotations.Api;
-import io.swagger.annotations.ApiOperation;
-import io.swagger.annotations.ApiParam;
-import io.swagger.annotations.ApiResponse;
-import io.swagger.annotations.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.media.Content;
 import lombok.extern.slf4j.Slf4j;
-import springfox.documentation.annotations.ApiIgnore;
 
-@Api(description = "Controller for admin's actions ")
+@Tag(name = "Controller for admin's actions ")
 @Slf4j
 //@Validated
 @Controller
@@ -132,12 +133,12 @@ public class AdminController extends BaseController {
 		return "account/search";
 	}
 */	
-	@ApiOperation("Returns information about client")
+	@Operation(description = "Returns information about client")
 	@ApiResponses(value = 
-		{@ApiResponse(code = 200, message = "", response = AccountResponse.class), 
-		 @ApiResponse(code = 400, message = "", response = String.class),
-		 @ApiResponse(code = 404, message = "", response = String.class)})
-	@ApiParam(value = "Phone number should be of 10 digits", required = true, format = "^\\d{10}$")
+		{@ApiResponse(responseCode = "200", content = @Content(mediaType = "text/plain")), 
+		 @ApiResponse(responseCode = "400", content = @Content(mediaType = "text/plain")),
+		 @ApiResponse(responseCode = "404", content = @Content(mediaType = "text/plain"))})
+	@Parameter(description = "Phone number should be of 10 digits", required = true, schema = @Schema(type = "integer", format = "^\\d{10}$"))
 	@GetMapping("/accounts/{phone}/search")
 //	@ResponseBody
 	public ResponseEntity<?> searchAccount(@PathVariable String phone) {
@@ -202,7 +203,7 @@ public class AdminController extends BaseController {
 //		model.addAttribute("clients", clients);
 		return "account/clients";
 	}*/
-	@ApiOperation("Returns list of all clients")
+	@Operation(description = "Returns list of all clients")
 	@GetMapping("/accounts")
 	public CompletableFuture<ResponseEntity<byte[]>> getClientsList(){
 		
@@ -255,7 +256,7 @@ public class AdminController extends BaseController {
 		accountService.changeStatus(phone);
 		return searchAccount(phone, modelMap);
 	}*/
-	@ApiOperation("Changes client status")
+	@Operation(description = "Changes client status")
 	@PatchMapping("/accounts/{id}/status")
 	@ResponseBody
 	public String changeAccountStatus(@PathVariable int id) {		
@@ -278,7 +279,7 @@ public class AdminController extends BaseController {
 		}
 		return searchAccount(phone, modelMap);
 	}*/	
-	@ApiOperation("Changes bill status")
+	@Operation(description = "Changes bill status")
 	@PatchMapping("/bills/{id}/status")
 	@ResponseBody
 	public String changeBillStatus(@PathVariable int id) {
@@ -313,7 +314,7 @@ public class AdminController extends BaseController {
 	public String getOperationsPage() {
 		return "account/history";
 	}*/
-	@ApiOperation("Returns filtered pageable list of bill's operations")
+	@Operation(description = "Returns filtered pageable list of bill's operations")
 	@PagebleAPI
 	@GetMapping("/operations/{id}/pageable")
 	@ResponseBody
@@ -328,10 +329,7 @@ public class AdminController extends BaseController {
 			@RequestParam(required = false) Double minval, 
 			@RequestParam(required = false) Double maxval,
 			@RequestParam(required = false) String action, 
-			@ApiIgnore(
-                    "Ignored because swagger ui shows the wrong params, " +
-                    "instead they are explained in the implicit params"
-            )@SortDefault(sort = "id", direction = Sort.Direction.DESC) Pageable pageable) {
+			@SortDefault(sort = "id", direction = Sort.Direction.DESC) Pageable pageable) {
 		
 //		final String FROM = mindate.orElse("1900-01-01");
 //		final String TO = maxdate.orElse(LocalDate.now().toString());
@@ -356,7 +354,7 @@ public class AdminController extends BaseController {
 		return operationService.getPage(id, action, minval, maxval, dateFrom, dateTo, pageable);
 	}
 	
-	@ApiOperation("Exports bill's operations list to CSV file")
+	@Operation(description = "Exports bill's operations list to CSV file")
 //	@GetMapping("/operations/print/{id}")
 	@GetMapping(value = "/operations/{id}/print", 
 				produces = MediaType.APPLICATION_OCTET_STREAM_VALUE)

@@ -3,7 +3,7 @@ package com.github.irybov.database.dao;
 import java.time.OffsetDateTime;
 import java.util.List;
 
-import javax.persistence.EntityManager;
+import jakarta.persistence.EntityManager;
 
 import org.hibernate.Session;
 import org.springframework.beans.factory.annotation.Autowired;

@@ -101,7 +101,7 @@ class UnlockServiceTest {
 		assertThat(locked.size() == 4);
 		verify(template, times(4)).execute(any(TransactionCallback.class));
 		verify(template, times(2)).executeWithoutResult(captor.capture());
-		verify(template, times(4)).setReadOnly(any(Boolean.class));
+		verify(template, times(8)).setReadOnly(any(Boolean.class));
 	}
 
     @AfterAll

@@ -13,7 +13,7 @@
     <appender name="Scribe" class="ch.qos.logback.core.rolling.RollingFileAppender">
         <file>${HOME_LOG}/bankdemoboot-logback-diary.log</file>
         <encoder class="ch.qos.logback.classic.encoder.PatternLayoutEncoder">
-            <Pattern>%d %p %C{1.} [%t] %m%n</Pattern>
+            <Pattern>%d %p %C{1} [%t] %m%n</Pattern>
         </encoder>
 		<filter class="ch.qos.logback.classic.filter.LevelFilter">
 	        <level>ERROR</level>
@@ -46,7 +46,7 @@
     <appender name="Watcher" class="ch.qos.logback.core.rolling.RollingFileAppender">
         <file>${HOME_LOG}/bankdemoboot-logback-errors.log</file>
         <encoder class="ch.qos.logback.classic.encoder.PatternLayoutEncoder">
-            <Pattern>%d %p %C{1.} [%t] %m%n</Pattern>
+            <Pattern>%d %p %C{1} [%t] %m%n</Pattern>
         </encoder>
         <filter class="ch.qos.logback.classic.filter.ThresholdFilter">
           <level>ERROR</level>

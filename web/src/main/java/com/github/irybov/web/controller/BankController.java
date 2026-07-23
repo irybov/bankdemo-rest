@@ -16,16 +16,16 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 
-import javax.annotation.PostConstruct;
-import javax.persistence.EntityNotFoundException;
-import javax.persistence.PersistenceException;
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
-import javax.validation.ConstraintViolation;
-import javax.validation.Valid;
-import javax.validation.Validation;
-import javax.validation.Validator;
-import javax.validation.ValidatorFactory;
+import jakarta.annotation.PostConstruct;
+import jakarta.persistence.EntityNotFoundException;
+import jakarta.persistence.PersistenceException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.Valid;
+import jakarta.validation.Validation;
+import jakarta.validation.Validator;
+import jakarta.validation.ValidatorFactory;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -71,7 +71,7 @@ import com.github.irybov.service.dto.BillRequest;
 import com.github.irybov.service.dto.BillResponse;
 import com.github.irybov.service.dto.OperationRequest;
 import com.github.irybov.service.dto.PasswordRequest;
-import com.github.irybov.database.entity.Operation;
+//import com.github.irybov.database.entity.Operation;
 import com.github.irybov.service.exception.PaymentException;
 import com.github.irybov.service.exception.RegistrationException;
 import com.github.irybov.service.service.AccountService;
@@ -81,14 +81,17 @@ import com.github.irybov.web.exception.PrivacyException;
 import com.github.irybov.web.misc.Action;
 import com.github.irybov.web.misc.EmitterPayload;
 
-import io.swagger.annotations.Api;
-import io.swagger.annotations.ApiOperation;
-import io.swagger.annotations.ApiResponse;
-import io.swagger.annotations.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import io.swagger.v3.oas.annotations.Hidden;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ArraySchema;
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.extern.slf4j.Slf4j;
-import springfox.documentation.annotations.ApiIgnore;
 
-@Api(description = "Controller for client's actions")
+@Tag(name = "Controller for client's actions")
 @Slf4j
 //@Validated
 @Controller
@@ -158,10 +161,10 @@ public class BankController extends BaseController {
 		}*/
 	}
 	
-	@ApiOperation("Returns client's private information")
+	@Operation(description = "Returns client's private information")
 	@ApiResponses(value = 
-		{@ApiResponse(code = 200, message = "", response = AccountResponse.class), 
-		 @ApiResponse(code = 403, message = "Security restricted information", response = String.class)})
+		{@ApiResponse(responseCode = "200", content = @Content(schema = @Schema(implementation = AccountResponse.class))), 
+		 @ApiResponse(responseCode = "403", description = "Security restricted information", content = @Content(mediaType = "text/plain"))})
 	@PreAuthorize("hasRole('CLIENT')")
 	@GetMapping("/accounts/{phone}")
 	@ResponseBody
@@ -209,10 +212,10 @@ public class BankController extends BaseController {
 		accountService.addBill(phone, currency);
 		return "redirect:/accounts/show/{phone}";
 	}*/
-	@ApiOperation("Creates a new bill in database")
+	@Operation(description = "Creates a new bill in database")
 	@ApiResponses(value = 
-		{@ApiResponse(code = 201, message = "", response = BillResponse.class), 
-		 @ApiResponse(code = 400, message = "Wrong currency provided", response = String.class)})
+		{@ApiResponse(responseCode = "201", content = @Content(schema = @Schema(implementation = BillResponse.class))), 
+		 @ApiResponse(responseCode = "400", description = "Wrong currency provided", content = @Content(mediaType = "text/plain"))})
 	@PreAuthorize("hasRole('CLIENT')")
 	@PostMapping("/bills")
 	@ResponseBody
@@ -247,7 +250,7 @@ public class BankController extends BaseController {
 		return "forward:/accounts/show/{phone}";
 	}*/
 	
-	@ApiOperation("Deletes the existing bill from database")
+	@Operation(description = "Deletes the existing bill from database")
 	@PreAuthorize("hasRole('CLIENT')")
 	@DeleteMapping("/bills/{id}")
 	public void deleteBill(@PathVariable int id) {
@@ -273,10 +276,10 @@ public class BankController extends BaseController {
 		return "bill/payment";
 	}
 */
-	@ApiOperation("Checks recipient's name and surename")
+	@Operation(description = "Checks recipient's name and surename")
 	@ApiResponses(value = 
-		{@ApiResponse(code = 200, message = "", response = String.class), 
-		 @ApiResponse(code = 404, message = "", response = String.class)})
+		{@ApiResponse(responseCode = "200", content = @Content(mediaType = "text/plain")), 
+		 @ApiResponse(responseCode = "404", content = @Content(mediaType = "text/plain"))})
 	@CrossOrigin(originPatterns = "*", methods = {RequestMethod.OPTIONS, RequestMethod.POST})
 	@PreAuthorize("hasRole('CLIENT')")
 	@GetMapping(value = "/bills/{id}", produces = MediaType.TEXT_PLAIN_VALUE)
@@ -295,12 +298,12 @@ public class BankController extends BaseController {
 		return bill.getOwner().getName() + " " + bill.getOwner().getSurname();
 	}
 	
-	@ApiOperation("Operates money by specified action's type")
+	@Operation(description = "Operates money by specified action's type")
 	@ApiResponses(value = 
-		{@ApiResponse(code = 200, message = "", response = String.class), 
-		 @ApiResponse(code = 400, message = "", response = String.class), 
-		 @ApiResponse(code = 404, message = "", response = String.class), 
-		 @ApiResponse(code = 503, message = "", response = String.class)})
+		{@ApiResponse(responseCode = "200", content = @Content(mediaType = "text/plain")), 
+		 @ApiResponse(responseCode = "400", content = @Content(mediaType = "text/plain")), 
+		 @ApiResponse(responseCode = "404", content = @Content(mediaType = "text/plain")), 
+		 @ApiResponse(responseCode = "503", content = @Content(mediaType = "text/plain"))})
 	@PreAuthorize("hasRole('CLIENT')")
 	@PatchMapping("/bills/{id}")
 	public ResponseEntity<String> operateMoney(@PathVariable int id, 
@@ -331,7 +334,7 @@ public class BankController extends BaseController {
 		
 		final String currency = billService.getBillDTO(id).getCurrency();
 		final Action action = Action.valueOf(params.get("action").toUpperCase());
-		Operation operation;
+		com.github.irybov.database.entity.Operation operation;
 		switch(action) {		
 		case DEPOSIT:
 //			try {
@@ -466,11 +469,11 @@ public class BankController extends BaseController {
 		return ResponseEntity.ok().body("Done!");
 	}
 	
-	@ApiOperation(value = "Recieves incoming payment from external system")
+	@Operation(description = "Recieves incoming payment from external system")
 	@ApiResponses(value = 
-		{@ApiResponse(code = 200, message = "Successfully received", response = String.class), 
-		 @ApiResponse(code = 400, message = "", responseContainer = "List", response = String.class),
-		 @ApiResponse(code = 500, message = "", response = String.class)})
+		{@ApiResponse(responseCode = "200", description = "Successfully received", content = @Content(mediaType = "text/plain")), 
+		 @ApiResponse(responseCode = "400", content = @Content(array = @ArraySchema(schema = @Schema(implementation = String.class)))),
+		 @ApiResponse(responseCode = "500", content = @Content(mediaType = "text/plain"))})
 //	@CrossOrigin(originPatterns = "${external.payment-service}", 
 //		methods = {RequestMethod.OPTIONS, RequestMethod.POST})
 	@PostMapping(path = "/bills/external",
@@ -490,7 +493,7 @@ public class BankController extends BaseController {
 		}*/
 		
 //		try {
-			Operation operation = operationService.transfer
+	com.github.irybov.database.entity.Operation operation = operationService.transfer
 			(dto.getAmount(), Action.EXTERNAL.name().toLowerCase(), dto.getCurrency(), 
 					dto.getSender(), dto.getRecipient(), dto.getBank());
 			billService.external(operation);
@@ -508,7 +511,7 @@ public class BankController extends BaseController {
 		return ResponseEntity.ok().body("Successfully received");
 	}
 	
-	@ApiIgnore
+	@Hidden
 	@PreAuthorize("hasRole('CLIENT')")
 	@GetMapping(path = "/bills/notify")
 //	@GetMapping(path = "/bills/notify", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
@@ -563,11 +566,11 @@ public class BankController extends BaseController {
 		return "account/password";
 	}*/
 	
-	@ApiOperation("Submits password's change")
+	@Operation(description = "Submits password's change")
 	@ApiResponses(value = 
-		{@ApiResponse(code = 200, message = "Password changed", response = String.class), 
-		 @ApiResponse(code = 400, message = "", responseContainer = "List", response = String.class),
-		 @ApiResponse(code = 409, message = "Current password mismatch", response = String.class)})
+		{@ApiResponse(responseCode = "200", description = "Password changed", content = @Content(mediaType = "text/plain")), 
+		 @ApiResponse(responseCode = "400", content = @Content(array = @ArraySchema(schema = @Schema(implementation = String.class)))),
+		 @ApiResponse(responseCode = "409", description = "Current password mismatch", content = @Content(mediaType = "text/plain"))})
 	@PreAuthorize("hasRole('CLIENT') or hasRole('ADMIN')")
 	@PatchMapping("/accounts/{phone}")
 	@ResponseBody

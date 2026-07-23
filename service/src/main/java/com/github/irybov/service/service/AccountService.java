@@ -3,7 +3,7 @@ package com.github.irybov.service.service;
 import java.util.List;
 import java.util.Optional;
 
-import javax.persistence.PersistenceException;
+import jakarta.persistence.PersistenceException;
 
 import com.github.irybov.service.dto.AccountRequest;
 import com.github.irybov.service.dto.AccountResponse;

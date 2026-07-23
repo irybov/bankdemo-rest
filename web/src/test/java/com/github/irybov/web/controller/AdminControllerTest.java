@@ -38,8 +38,8 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.zip.GZIPOutputStream;
 
-import javax.persistence.EntityNotFoundException;
-import javax.persistence.PersistenceException;
+import jakarta.persistence.EntityNotFoundException;
+import jakarta.persistence.PersistenceException;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
@@ -51,8 +51,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.test.mock.mockito.MockBean;
-import org.springframework.boot.test.mock.mockito.SpyBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
@@ -70,6 +68,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.task.DelegatingSecurityContextAsyncTaskExecutor;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ContextConfiguration;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
@@ -105,18 +105,18 @@ import com.opencsv.CSVWriter;
 		OperationMapperImpl.class,  BillMapperImpl.class, AccountMapperImpl.class})
 class AdminControllerTest {
 
-	@MockBean
+	@MockitoBean
 	@Qualifier("accountServiceAlias")
 	private AccountService accountService;
-	@MockBean
+	@MockitoBean
 	@Qualifier("billServiceAlias")
 	private BillService billService;
-	@MockBean
+	@MockitoBean
 	@Qualifier("operationServiceAlias")
 	private OperationService operationService;
-	@MockBean
+	@MockitoBean
 	private UserDetailsService accountDetailsService;	
-	@MockBean
+	@MockitoBean
 	private JWTUtility jwtUtility;
 	@Autowired
 	private MockMvc mockMVC;
@@ -132,11 +132,11 @@ class AdminControllerTest {
 	
 //	@SpyBean
 //	private ModelMapper modelMapper;
-	@SpyBean
+	@MockitoSpyBean
 	private OperationMapper mapStruct;
-	@SpyBean
+	@MockitoSpyBean
 	private AccountMapper accountMapper;
-	@SpyBean
+	@MockitoSpyBean
 	private BillMapper billMapper;
 	
 	@TestConfiguration

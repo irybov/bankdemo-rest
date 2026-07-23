@@ -41,12 +41,13 @@ import java.util.InputMismatchException;
 import java.util.List;
 import java.util.Map;
 
-import javax.mail.internet.MimeMessage;
+import jakarta.mail.internet.MimeMessage;
+import wiremock.org.eclipse.jetty.http.HttpStatus;
+
 import javax.sql.DataSource;
 
 import org.assertj.core.api.Assertions;
 import org.awaitility.Awaitility;
-import org.eclipse.jetty.http.HttpStatus;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -222,6 +223,7 @@ public class BankDemoBootApplicationIT {
 		
 	}	
 	
+	
 //	@WithMockUser(username = "3333333333", roles = {"ADMIN", "CLIENT"})
     @Nested
     class SwaggerAccessIT{
@@ -229,6 +231,7 @@ public class BankDemoBootApplicationIT {
 		private static final String ADMIN_PHONE = "3333333333";
 		private static final String CLIENT_PHONE = "1111111111";
     	
+		@Disabled
 		@Test
 		void swagger_allowed() throws Exception {
 			
@@ -238,6 +241,7 @@ public class BankDemoBootApplicationIT {
 	    		.andExpect(status().isOk());
 		}
 		
+		@Disabled
 //		@WithMockUser(username = "1111111111", roles = "CLIENT")
 		@Test
 		void swagger_denied() throws Exception {

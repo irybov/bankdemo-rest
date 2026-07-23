@@ -8,9 +8,9 @@ import org.springframework.web.bind.annotation.CrossOrigin;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-import io.swagger.annotations.Api;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
-@Api(description = "Abstrcat controller, parent of all controllers")
+@Tag(name = "Abstrcat controller, parent of all controllers")
 //@CrossOrigin(origins="http://"+"${server.address}"+":"+"${server.port}", allowCredentials="true")
 abstract class BaseController {
 	

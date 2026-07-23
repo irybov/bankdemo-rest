@@ -4,11 +4,11 @@ import java.time.OffsetDateTime;
 
 //import com.github.irybov.bankdemoboot.entity.Operation;
 
-import io.swagger.annotations.ApiModel;
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Getter;
 import lombok.Setter;
 
-@ApiModel
+@Schema
 @Getter
 @Setter
 public class OperationResponse {

@@ -44,7 +44,7 @@ class BillJPATest {
 	void prepare() {
 		
 		account = new Account
-				("Kylie", "Bunbury", "4444444444", "bunbury@greenmail.io", LocalDate.of(1989, 01, 30), "blackmamba", true);
+				("Emilia", "Clarke", "5555555555", "clarke@greenmail.io", LocalDate.of(1986, 10, 23), "westendgirl", true);
 		bill = new Bill("SEA", true, account);
 		
 		template.executeWithoutResult(status ->  {

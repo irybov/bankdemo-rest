@@ -19,8 +19,6 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.test.mock.mockito.MockBean;
-import org.springframework.boot.test.mock.mockito.SpyBean;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
@@ -29,6 +27,7 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import com.github.irybov.service.security.AccountDetailsService;
@@ -48,12 +47,12 @@ import com.github.irybov.web.controller.MegaController;
 @Import(value = {SecurityConfig.class, SecurityBeans.class})
 class MegaControllerTest {
 
-	@MockBean
+	@MockitoBean
 	@Qualifier("accountServiceAlias")
 	private AccountService accountService;
-	@MockBean
+	@MockitoBean
 	private AccountServiceJPA accountServiceJPA;
-	@MockBean
+	@MockitoBean
 	private AccountServiceDAO accountServiceDAO;
 	@Autowired
 	ApplicationContext context;

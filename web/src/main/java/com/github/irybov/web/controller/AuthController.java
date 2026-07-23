@@ -4,13 +4,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-import javax.mail.MessagingException;
-import javax.persistence.PersistenceException;
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
-import javax.validation.Valid;
-import javax.validation.constraints.NotBlank;
-import javax.validation.constraints.Size;
+import jakarta.mail.MessagingException;
+import jakarta.persistence.PersistenceException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -49,13 +49,16 @@ import com.github.irybov.service.security.EmailService;
 import com.github.irybov.service.service.AccountService;
 import com.github.irybov.web.security.JWTUtility;
 
-import io.swagger.annotations.Api;
-import io.swagger.annotations.ApiOperation;
-import io.swagger.annotations.ApiResponse;
-import io.swagger.annotations.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ArraySchema;
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.extern.slf4j.Slf4j;
 
-@Api(description = "Controller for users authorization and registration")
+@Tag(name = "Controller for users authorization and registration")
 @Slf4j
 @Validated
 @Controller
@@ -121,12 +124,12 @@ public class AuthController extends BaseController {
 		}
 	}
 */
-	@ApiOperation("Sends OTP to email")
+	@Operation(description = "Sends OTP to email")
 	@ApiResponses(value = 
-		{@ApiResponse(code = 200, message = "", response = String.class), 
-		 @ApiResponse(code = 400, message = "", responseContainer = "List", response = String.class), 
-		 @ApiResponse(code = 401, message = "", response = String.class), 
-		 @ApiResponse(code = 404, message = "", response = String.class)})
+		{@ApiResponse(responseCode = "200", content = @Content(mediaType = "text/plain")), 
+		 @ApiResponse(responseCode = "400", content = @Content(array = @ArraySchema(schema = @Schema(implementation = String.class)))), 
+		 @ApiResponse(responseCode = "401", content = @Content(mediaType = "text/plain")), 
+		 @ApiResponse(responseCode = "404", content = @Content(mediaType = "text/plain"))})
 	@PostMapping("/login")
 	@ResponseBody
 	public String getCode(@Valid @RequestBody LoginRequest loginRequest) {
@@ -140,21 +143,21 @@ public class AuthController extends BaseController {
 		return "Check your email";
 	}
 	
-	@ApiOperation("Returns JWT")
+	@Operation(description = "Returns JWT")
 	@ApiResponses(value = 
-		{@ApiResponse(code = 200, message = "", response = String.class), 
-		 @ApiResponse(code = 417, message = "", response = String.class)})
+		{@ApiResponse(responseCode = "200", content = @Content(mediaType = "text/plain")), 
+		 @ApiResponse(responseCode = "417", content = @Content(mediaType = "text/plain"))})
 	@GetMapping("/token")
 	@ResponseBody
 	public String getToken(@AuthenticationPrincipal UserDetails userDetails) {		
 		return jwtUtility.generate(userDetails);
 	}
 	
-	@ApiOperation("Registers new account")
+	@Operation(description = "Registers new account")
 	@ApiResponses(value = 
-		{@ApiResponse(code = 200, message = "Check you email", response = String.class), 
-		 @ApiResponse(code = 400, message = "", responseContainer = "List", response = String.class), 
-		 @ApiResponse(code = 500, message = "", response = String.class)})
+		{@ApiResponse(responseCode = "200", description = "Check you email", content = @Content(mediaType = "text/plain")), 
+		 @ApiResponse(responseCode = "400", content = @Content(array = @ArraySchema(schema = @Schema(implementation = String.class)))), 
+		 @ApiResponse(responseCode = "500", content = @Content(mediaType = "text/plain"))})
 	@PostMapping("/register")
 	public ResponseEntity<?> confirmRegistration(@RequestBody AccountRequest accountRequest,
 			BindingResult result) {
@@ -191,12 +194,12 @@ public class AuthController extends BaseController {
 		}*/
 	}
 
-	@ApiOperation("Acivates account by email link")
+	@Operation(description = "Acivates account by email link")
 	@ApiResponses(value = 
-		{@ApiResponse(code = 201, message = "Your account has been created", response = String.class), 
-		 @ApiResponse(code = 400, message = "", responseContainer = "List", response = String.class),
-		 @ApiResponse(code = 409, message = "", response = String.class),
-		 @ApiResponse(code = 410, message = "Link has been expired, try to register again", response = String.class)})
+		{@ApiResponse(responseCode = "201", description = "Your account has been created", content = @Content(mediaType = "text/plain")), 
+		 @ApiResponse(responseCode = "400", content = @Content(array = @ArraySchema(schema = @Schema(implementation = String.class)))),
+		 @ApiResponse(responseCode = "409", content = @Content(mediaType = "text/plain")),
+		 @ApiResponse(responseCode = "410", description = "Link has been expired, try to register again", content = @Content(mediaType = "text/plain"))})
 	@GetMapping("/activate/{tail}")
 //	@Validated
 	public ResponseEntity<String> activateAccount(@PathVariable 

@@ -1,7 +1,7 @@
 package com.github.irybov.database.entity;
 
-import javax.persistence.DiscriminatorValue;
-import javax.persistence.Entity;
+import jakarta.persistence.DiscriminatorValue;
+import jakarta.persistence.Entity;
 
 import lombok.AccessLevel;
 import lombok.Getter;

@@ -1,6 +1,6 @@
 package com.github.irybov.web.controller;
 
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
 
@@ -35,8 +35,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.time.LocalDate;
 import java.util.Map;
 
-import javax.mail.MessagingException;
-import javax.persistence.PersistenceException;
+import jakarta.mail.MessagingException;
+import jakarta.persistence.PersistenceException;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -53,8 +53,6 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.test.mock.mockito.MockBean;
-import org.springframework.boot.test.mock.mockito.SpyBean;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
@@ -76,6 +74,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.validation.Validator;
@@ -109,13 +109,13 @@ import net.bytebuddy.utility.RandomString;
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class AuthControllerTest {
 
-	@MockBean
+	@MockitoBean
 	@Qualifier("beforeCreateAccountValidator")
 	private Validator accountValidator;
-	@MockBean
+	@MockitoBean
 	@Qualifier("accountServiceAlias")
 	private AccountService accountService;
-	@MockBean
+	@MockitoBean
 	private AccountDetailsService accountDetailsService;
 	
 	@Autowired
@@ -123,9 +123,9 @@ class AuthControllerTest {
 	@Autowired
 	private ObjectMapper mapper;
 
-	@SpyBean
+	@MockitoSpyBean
 	private JWTUtility jwtUtility;
-	@MockBean
+	@MockitoBean
 	private AuthenticationManager authenticationManager;
 /*	
 	private Authentication authentication() {
@@ -135,11 +135,11 @@ class AuthControllerTest {
 	@Autowired
 	ApplicationContext context;
 	
-	@MockBean
+	@MockitoBean
 	private EmailService emailService;
 	private Map<String, AccountRequest> accounts;
 	private String mailbox;
-	@MockBean
+	@MockitoBean
 	private Cache<String, LoginRequest> cache;
 	
 	@Value("${external.payment-service}")

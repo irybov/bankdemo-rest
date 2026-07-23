@@ -2,7 +2,7 @@ package com.github.irybov.service.service;
 
 import java.util.List;
 
-import javax.persistence.EntityNotFoundException;
+import jakarta.persistence.EntityNotFoundException;
 
 import com.github.irybov.database.entity.Bill;
 import com.github.irybov.database.entity.Operation;

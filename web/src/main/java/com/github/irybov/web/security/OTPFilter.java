@@ -3,10 +3,10 @@ package com.github.irybov.web.security;
 import java.io.IOException;
 import java.util.regex.Pattern;
 
-import javax.servlet.FilterChain;
-import javax.servlet.ServletException;
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
@@ -22,6 +22,7 @@ import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.web.AuthenticationEntryPoint;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.stereotype.Component;
@@ -36,7 +37,7 @@ public class OTPFilter extends OncePerRequestFilter {
 	@Autowired
 	private AuthenticationManager authenticationManager;
 	private final AuthenticationEntryPoint authenticationEntryPoint = new OTPAuthenticationEntryPoint();
-	private final RequestMatcher allowedPath = new AntPathRequestMatcher("/token");
+	private final RequestMatcher allowedPath = PathPatternRequestMatcher.withDefaults().matcher("/token");
 	@Autowired
 	private Cache<String, LoginRequest> cache;
 

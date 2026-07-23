@@ -1,6 +1,6 @@
 package com.github.irybov.web.controller;
 
-import javax.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpServletResponse;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.support.DefaultSingletonBeanRegistry;
@@ -18,21 +18,22 @@ import com.github.irybov.service.service.BillService;
 import com.github.irybov.service.service.OperationService;
 import com.github.irybov.web.security.LoginListener;
 
-import io.swagger.annotations.Api;
-import io.swagger.annotations.ApiOperation;
-import io.swagger.annotations.ApiResponse;
-import io.swagger.annotations.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.media.Content;
 import lombok.extern.slf4j.Slf4j;
 
-@Api(description = "Special controller for runtime switch of model's layer type")
+@Tag(name = "Special controller for runtime switch of model's layer type")
 @Slf4j
 @RestController
 public class MegaController extends BaseController {
 	
-	@ApiOperation("Switchs model's layer type wired to defined controllers")
+	@Operation(description = "Switchs model's layer type wired to defined controllers")
 	@ApiResponses(value = 
-		{@ApiResponse(code = 200, message = "", response = String.class), 
-		 @ApiResponse(code = 400, message = "", response = String.class)})
+		{@ApiResponse(responseCode = "200", content = @Content(mediaType = "text/plain")), 
+		 @ApiResponse(responseCode = "400", content = @Content(mediaType = "text/plain"))})
 	@PreAuthorize("hasRole('ADMIN')")
 	@PutMapping("/control")
 	public String changeServiceImpl(@RequestParam String impl, HttpServletResponse response) {

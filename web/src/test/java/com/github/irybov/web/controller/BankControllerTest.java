@@ -47,7 +47,7 @@ import java.util.Random;
 import java.util.Set;
 import java.util.concurrent.Executor;
 
-import javax.persistence.EntityNotFoundException;
+import jakarta.persistence.EntityNotFoundException;
 
 import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.AfterAll;
@@ -64,7 +64,6 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
@@ -82,6 +81,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.test.context.support.WithAnonymousUser;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ContextConfiguration;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -121,26 +121,26 @@ import com.github.irybov.web.security.JWTUtility;
 			BillMapperImpl.class, AccountMapperImpl.class})
 class BankControllerTest {
 
-	@MockBean
+	@MockitoBean
 	@Qualifier("accountServiceAlias")
 	private AccountService accountService;
-	@MockBean
+	@MockitoBean
 	@Qualifier("billServiceAlias")
 	private BillService billService;
-	@MockBean
+	@MockitoBean
 	@Qualifier("operationServiceAlias")
 	private OperationService operationService;
-	@MockBean
+	@MockitoBean
 	private UserDetailsService accountDetailsService;
-	@MockBean
+	@MockitoBean
 	private JWTUtility jwtUtility;
 	@Autowired
 	private MockMvc mockMVC;
 	@Autowired
 	private ObjectMapper mapper;
-	@MockBean
+	@MockitoBean
 	private Executor executorService;
-	@MockBean
+	@MockitoBean
 	private RestTemplate restTemplate;
 	
 	private Authentication authentication() {

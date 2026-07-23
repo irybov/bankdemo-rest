@@ -3,7 +3,10 @@ package com.github.irybov.web.config;
 import java.util.Arrays;
 
 import org.springframework.beans.factory.annotation.Autowired;
+
+import static org.springframework.security.config.Customizer.withDefaults;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.security.servlet.PathRequest;
 
 //import javax.sql.DataSource;
 
@@ -48,6 +51,7 @@ import com.github.irybov.web.security.JWTFilter;
 import com.github.irybov.web.security.OTPFilter;
 
 @EnableWebSecurity
+@Configuration
 //@EnableGlobalMethodSecurity(prePostEnabled = true)
 public class SecurityConfig {
 
@@ -95,8 +99,8 @@ public class SecurityConfig {
     		"/accounts/{id}/status", 
     		"/accounts", 
     		"/bills/{id}/status", 
-			"/operations/{id}/*", 
-			"/h2-console/**"
+			"/operations/{id}/*" 
+//			"/h2-console/**"
     };
 //    private static final String[] SWAGGER_LIST_URLS = {
 ////    		"/configuration/**", 
@@ -130,8 +134,8 @@ public class SecurityConfig {
 		
 //		AuthenticationManagerBuilder auth = http.getSharedObject(AuthenticationManagerBuilder.class);
 		
-		DaoAuthenticationProvider dao = new DaoAuthenticationProvider();
-		dao.setUserDetailsService(accountDetailsService);
+		DaoAuthenticationProvider dao = new DaoAuthenticationProvider(accountDetailsService);
+//		dao.setUserDetailsService(accountDetailsService);
 		dao.setPasswordEncoder(passwordEncoder);
 		
         UserDetails remote = User.builder()
@@ -150,6 +154,7 @@ public class SecurityConfig {
 			 
 //	    return auth.build();
 	}
+
 	private InMemoryUserDetailsManagerConfigurer<AuthenticationManagerBuilder> inMemoryConfigurer() {
 		return new InMemoryUserDetailsManagerConfigurer<>();
 	}
@@ -162,95 +167,97 @@ public class SecurityConfig {
     
 	@Bean
     public WebSecurityCustomizer webSecurityCustomizer() {
-        return (web) -> web.ignoring().antMatchers("/error");
+        return (web) -> web.ignoring().requestMatchers("/error");
     }
 	
 	@Bean
 	@Order(1)
 	public SecurityFilterChain actuatorChain(HttpSecurity http) throws Exception {
-		
-		http
-			.csrf().disable()
-			.sessionManagement()
-	        .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
-				.and()
-			.antMatcher("/actuator/**")
-			.authorizeRequests()
-			.antMatchers("/actuator/**").hasRole("REMOTE")
-			.anyRequest().authenticated()
-				.and()
-			.httpBasic();
-        
+
+        http
+			.securityMatcher("/actuator/**")
+			.csrf(csrf -> csrf.disable())
+			.sessionManagement(management -> management
+					.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+			.authorizeHttpRequests(requests -> requests
+					.requestMatchers("/actuator/**").hasRole("REMOTE")
+					.anyRequest().authenticated())
+			.httpBasic(withDefaults());
 		return http.build();
 	}
 
 	@Bean
 	@Order(2)
 	public SecurityFilterChain swaggerChain(HttpSecurity http) throws Exception {
+
+        http
+			.securityMatcher("/dox/**")		
+			.csrf(csrf -> csrf.disable())
+			.sessionManagement(management -> management
+					.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+			.authorizeHttpRequests(requests -> requests
+					.requestMatchers("/dox/**").hasRole("ADMIN")
+					.anyRequest().authenticated())
+			.httpBasic(withDefaults());
+		return http.build();
+	}
+
+	@Bean
+	@Order(3)
+	public SecurityFilterChain h2ConsoleChain(HttpSecurity http) throws Exception {
 		
 		http
-			.csrf().disable()
-			.sessionManagement()
-	        .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
-				.and()
-			.antMatcher("/dox/**")
-			.authorizeRequests()
-			.antMatchers("/dox/**").hasRole("ADMIN")
-			.anyRequest().authenticated()
-				.and()
-			.httpBasic();
-        
+//			.securityMatcher(PathRequest.toH2Console())
+			.securityMatcher("/h2-console/**")
+			.authorizeHttpRequests(auth -> auth.anyRequest().hasRole("ADMIN"))
+//			.csrf(csrf -> csrf.ignoringRequestMatchers(PathRequest.toH2Console()))
+			.csrf(csrf -> csrf.ignoringRequestMatchers("/h2-console/**"))
+			.headers(headers -> headers.frameOptions(frame -> frame.sameOrigin()));
 		return http.build();
 	}
 	
     @Bean
-    @Order(3)
+    @Order(4)
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
-    	        
-//    	CsrfTokenRepository csrfTokenRepository = new HttpSessionCsrfTokenRepository();   	
-/*        UserDetails remote = User.builder()
-			                .username("remote")
-			                .password(passwordEncoder.encode("remote"))
-			                .roles("REMOTE")
-			                .build();
-    	
-    	AuthenticationManagerBuilder auth = http.getSharedObject(AuthenticationManagerBuilder.class);
-		auth.inMemoryAuthentication()
-//			.withUser("remote")
-			.withUser(remote)
-			.passwordEncoder(passwordEncoder);
-//			.password(passwordEncoder.encode("remote"))
-//			.roles("REMOTE");		
-        
-	    DaoAuthenticationProvider dao = new DaoAuthenticationProvider();
-	    dao.setUserDetailsService(accountDetailsService);
-	    dao.setPasswordEncoder(passwordEncoder);
-	    
-	    auth.authenticationProvider(dao);*/
-//	    auth.build();
 
-		http
-//			.cors()
+
+        /*        UserDetails remote = User.builder()
+                                    .username("remote")
+                                            .username("remote")
+                                            .password(passwordEncoder.encode("remote"))
+                                            .roles("REMOTE")
+                                            .build();
+                        
+                        AuthenticationManagerBuilder auth = http.getSharedObject(AuthenticationManagerBuilder.class);
+                        auth.inMemoryAuthentication()
+                //			.withUser("remote")
+                            .withUser(remote)
+                            .passwordEncoder(passwordEncoder);
+                //			.password(passwordEncoder.encode("remote"))
+                //			.roles("REMOTE");		
+                        
+                        DaoAuthenticationProvider dao = new DaoAuthenticationProvider();
+                        dao.setUserDetailsService(accountDetailsService);
+                        dao.setPasswordEncoder(passwordEncoder);
+                        
+                        auth.authenticationProvider(dao);*/
+        //	    auth.build();
+        http
 //			.cors(Customizer.withDefaults())
 //			.cors().configurationSource(corsConfigurationSource())
 //				.and()
-			.csrf().disable()
-//			.authenticationProvider(dao)
+			.csrf(csrf -> csrf.disable())
 //			.authenticationManager(authManager)
 //			.sessionManagement().disable()
-			.sessionManagement()
-	        .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
-				.and()
-			.authorizeRequests()
-			.mvcMatchers(WHITE_LIST_URLS).permitAll()
-			.mvcMatchers(SHARED_LIST_URLS).hasAnyRole("ADMIN", "CLIENT")
-			.mvcMatchers(ADMINS_LIST_URLS).hasRole("ADMIN")
-//			.antMatchers("/actuator/**").hasRole("REMOTE")
-			.anyRequest().authenticated()
-				.and()
-			.addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
-			.addFilterAfter(otpFilter(), UsernamePasswordAuthenticationFilter.class);
-//			.httpBasic();
+			.sessionManagement(management -> management
+					.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+			.authorizeHttpRequests(requests -> requests
+					.requestMatchers(WHITE_LIST_URLS).permitAll()
+					.requestMatchers(SHARED_LIST_URLS).hasAnyRole("ADMIN", "CLIENT")
+					.requestMatchers(ADMINS_LIST_URLS).hasRole("ADMIN")
+					.anyRequest().authenticated())
+					.addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
+					.addFilterAfter(otpFilter(), UsernamePasswordAuthenticationFilter.class);
 /*		    .csrf().csrfTokenRepository(csrfTokenRepository)
 		    .sessionAuthenticationStrategy(new CsrfAuthenticationStrategy(csrfTokenRepository))
 		    .ignoringAntMatchers("/bills/external", "/actuator/**")*/

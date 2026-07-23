@@ -6,11 +6,11 @@ import java.time.OffsetDateTime;
 import com.fasterxml.jackson.annotation.JsonBackReference;
 //import com.github.irybov.bankdemoboot.entity.Bill;
 
-import io.swagger.annotations.ApiModel;
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Getter;
 import lombok.Setter;
 
-@ApiModel
+@Schema
 @Getter
 @Setter
 public class BillResponse {

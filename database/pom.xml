@@ -6,7 +6,7 @@ xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/x
 	<parent>
 		 <groupId>com.github.irybov</groupId>
 		 <artifactId>bankdemo-rest</artifactId>
-		 <version>1.0.8-FINAL</version>
+		 <version>1.1.7-FINAL</version>
 <!--     <relativePath>../bankdemo-rest/pom.xml</relativePath> -->
 	</parent>
 	
@@ -18,10 +18,14 @@ xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/x
 		<dependency>
 	        <groupId>com.querydsl</groupId>
 	        <artifactId>querydsl-apt</artifactId>
+			<version>${querydsl.version}</version>
+			<classifier>jakarta</classifier>
 	    </dependency>
 	    <dependency>
 	        <groupId>com.querydsl</groupId>
 	        <artifactId>querydsl-jpa</artifactId>
+			<version>${querydsl.version}</version>
+			<classifier>jakarta</classifier>
 	    </dependency>
 	    <dependency>
 			<groupId>org.projectlombok</groupId>
@@ -56,6 +60,70 @@ xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/x
 	<build>
 		<plugins>
 			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-compiler-plugin</artifactId>
+				<version>3.15.0</version>
+				<configuration>
+					<source>${java.version}</source>
+        			<target>${java.version}</target>
+				<!-- <generatedSourcesDirectory>${project.basedir}/target/generated-sources/java</generatedSourcesDirectory> -->
+					<!-- <release>${maven.compiler.release}</release> -->
+					<annotationProcessors>
+						<annotationProcessor>com.querydsl.apt.jpa.JPAAnnotationProcessor</annotationProcessor>
+					</annotationProcessors>
+					<annotationProcessorPaths>
+						<path>
+							<groupId>org.mapstruct</groupId>
+							<artifactId>mapstruct</artifactId>
+							<version>${mapstruct.version}</version>
+						</path>
+						<path>
+							<groupId>org.projectlombok</groupId>
+							<artifactId>lombok</artifactId>
+							<version>1.18.46</version>
+						</path>
+						<path>
+							<groupId>com.querydsl</groupId>
+							<artifactId>querydsl-apt</artifactId>
+							<version>${querydsl.version}</version>
+							<classifier>jakarta</classifier>
+						</path>
+						<path>
+							<groupId>jakarta.persistence</groupId>
+							<artifactId>jakarta.persistence-api</artifactId>
+							<!-- <version>${persistence-api.version}</version> -->
+						</path>
+						<path>
+							<groupId>org.hibernate</groupId>
+							<artifactId>hibernate-jpamodelgen</artifactId>
+							<version>6.6.36.Final</version>
+						</path>
+					</annotationProcessorPaths>
+				</configuration>
+			</plugin>
+<!-- 			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-resources-plugin</artifactId>
+				    <executions>
+						<execution>
+							<id>copy-at-generate-phase</id>
+							<phase>generate-resources</phase> 
+							<goals>
+								<goal>copy-resources</goal>
+							</goals>
+							<configuration>
+								<outputDirectory>${project.build.directory}/generated-test-sources/test-annotations</outputDirectory>
+								<resources>
+									<resource>
+										<directory>${project.build.directory}/generated-sources/annotations</directory>
+										<filtering>false</filtering>
+									</resource>
+								</resources>
+							</configuration>
+						</execution>
+					</executions>
+			</plugin> -->
+<!-- 			<plugin>
 			    <groupId>com.mysema.maven</groupId>
 			    <artifactId>apt-maven-plugin</artifactId>
 			    <version>1.1.3</version>
@@ -70,7 +138,7 @@ xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/x
 			            </configuration>
 			        </execution>
 			    </executions>
-			</plugin>
+			</plugin> -->
 		</plugins>
 	</build>	
 </project>
