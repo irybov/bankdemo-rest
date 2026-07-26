@@ -57,6 +57,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.mapstruct.factory.Mappers;
+import org.mockito.Answers;
 import org.mockito.Mockito;
 //import org.modelmapper.ModelMapper;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -86,6 +87,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.RequestMethod;
+import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestTemplate;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -140,8 +142,8 @@ class BankControllerTest {
 	private ObjectMapper mapper;
 	@MockitoBean
 	private Executor executorService;
-	@MockitoBean
-	private RestTemplate restTemplate;
+	@MockitoBean(answers = Answers.RETURNS_DEEP_STUBS)
+	private RestClient restClient;
 	
 	private Authentication authentication() {
 		return SecurityContextHolder.getContext().getAuthentication();
@@ -514,7 +516,12 @@ class BankControllerTest {
 		when(billService.getBillDTO(anyInt()))
 //			.thenReturn(modelMapper.map(bill, BillResponse.class));
 			.thenReturn(billMapper.toDTO(bill, new CycleAvoidingMappingContext()));
-		when(restTemplate.postForEntity(anyString(), anyString(), any(Class.class)))
+		when(restClient
+		.post() 
+		.uri(anyString()) 
+		.body(anyString()) 
+		.retrieve() 
+		.toEntity(String.class))
 			.thenReturn(new ResponseEntity<>("No bill with serial 33 found", HttpStatus.NOT_FOUND));
 		
 		mockMVC.perform(patch("/bills/{id}", "0")
@@ -535,7 +542,7 @@ class BankControllerTest {
 			.andExpect(view().name("bill/external"));*/
 		
 		verify(billService).getBillDTO(anyInt());
-		verify(restTemplate).postForEntity(anyString(), anyString(), any(Class.class));
+		verify(restClient, times(2)).post();
 	}
 	
 	@Test
@@ -544,7 +551,12 @@ class BankControllerTest {
 		when(billService.getBillDTO(anyInt()))
 //			.thenReturn(modelMapper.map(bill, BillResponse.class));
 			.thenReturn(billMapper.toDTO(bill, new CycleAvoidingMappingContext()));
-		when(restTemplate.postForEntity(anyString(), anyString(), any(Class.class)))
+		when(restClient
+		.post() 
+		.uri(anyString()) 
+		.body(anyString()) 
+		.retrieve() 
+		.toEntity(String.class))
 			.thenReturn(new ResponseEntity<>("No bank with name Demo found", HttpStatus.NOT_FOUND));
 		
 		mockMVC.perform(patch("/bills/{id}", "0")
@@ -565,7 +577,7 @@ class BankControllerTest {
 			.andExpect(view().name("bill/external"));*/
 		
 		verify(billService).getBillDTO(anyInt());
-		verify(restTemplate).postForEntity(anyString(), anyString(), any(Class.class));
+		verify(restClient, times(2)).post();
 	}
 	
 	@Test
@@ -574,7 +586,12 @@ class BankControllerTest {
 		when(billService.getBillDTO(anyInt()))
 //			.thenReturn(modelMapper.map(bill, BillResponse.class));
 			.thenReturn(billMapper.toDTO(bill, new CycleAvoidingMappingContext()));
-		when(restTemplate.postForEntity(anyString(), anyString(), any(Class.class)))
+		when(restClient
+		.post() 
+		.uri(anyString()) 
+		.body(anyString()) 
+		.retrieve() 
+		.toEntity(String.class))
 			.thenReturn(new ResponseEntity<>("Service is temporary unavailable", HttpStatus.SERVICE_UNAVAILABLE));
 		
 		mockMVC.perform(patch("/bills/{id}", "0")
@@ -595,7 +612,7 @@ class BankControllerTest {
 			.andExpect(view().name("bill/external"));*/
 		
 		verify(billService).getBillDTO(anyInt());
-		verify(restTemplate).postForEntity(anyString(), anyString(), any(Class.class));		
+		verify(restClient, times(2)).post();
 	}
 	
 	@Test
@@ -620,7 +637,12 @@ class BankControllerTest {
 				anyString()))
 			.thenReturn(operation);
 		
-		when(restTemplate.postForEntity(anyString(), anyString(), any(Class.class)))
+		when(restClient
+		.post() 
+		.uri(anyString()) 
+		.body(anyString()) 
+		.retrieve() 
+		.toEntity(String.class))
 			.thenReturn(new ResponseEntity<>("Data has been verified", HttpStatus.OK));
 		
 		mockMVC.perform(patch("/bills/{id}", "0")
@@ -687,7 +709,7 @@ class BankControllerTest {
 				anyString());
 		verify(operationService, times(3)).transfer(anyDouble(), anyString(), anyString(), 
 				anyInt(), anyInt(), anyString());
-		verify(restTemplate).postForEntity(anyString(), anyString(), any(Class.class));
+		verify(restClient, times(2)).post();
 	}
 	
 	@Test
@@ -714,7 +736,12 @@ class BankControllerTest {
 		doThrow(new PaymentException("Amount of money should be higher than zero"))
 			.when(billService).outward(operation);
 		
-		when(restTemplate.postForEntity(anyString(), anyString(), any(Class.class)))
+		when(restClient
+		.post() 
+		.uri(anyString()) 
+		.body(anyString()) 
+		.retrieve() 
+		.toEntity(String.class))
 			.thenReturn(new ResponseEntity<>(new String(), HttpStatus.OK));
 		
 		mockMVC.perform(patch("/bills/{id}", "0")
@@ -804,7 +831,7 @@ class BankControllerTest {
 		verify(billService).withdraw(operation);
 		verify(billService).transfer(operation);
 		verify(billService).outward(operation);
-		verify(restTemplate).postForEntity(anyString(), anyString(), any(Class.class));
+		verify(restClient, times(2)).post();
 	}
 	
 	@Test
@@ -827,7 +854,12 @@ class BankControllerTest {
 		doThrow(new PaymentException("Not enough money to complete operation"))
 			.when(billService).outward(operation);
 		
-		when(restTemplate.postForEntity(anyString(), anyString(), any(Class.class)))
+		when(restClient
+		.post() 
+		.uri(anyString()) 
+		.body(anyString()) 
+		.retrieve() 
+		.toEntity(String.class))
 			.thenReturn(new ResponseEntity<>(new String(), HttpStatus.OK));
 				
 		mockMVC.perform(patch("/bills/{id}", "0")
@@ -889,7 +921,7 @@ class BankControllerTest {
 		verify(billService).withdraw(operation);
 		verify(billService).transfer(operation);
 		verify(billService).outward(operation);
-		verify(restTemplate).postForEntity(anyString(), anyString(), any(Class.class));
+		verify(restClient, times(2)).post();
 	}
 
 	@Test
@@ -910,7 +942,12 @@ class BankControllerTest {
 		doThrow(new PaymentException("Source and target bills should not be the same"))
 			.when(billService).outward(operation);
 		
-		when(restTemplate.postForEntity(anyString(), anyString(), any(Class.class)))
+		when(restClient
+		.post() 
+		.uri(anyString()) 
+		.body(anyString()) 
+		.retrieve() 
+		.toEntity(String.class))
 			.thenReturn(new ResponseEntity<>(new String(), HttpStatus.OK));
 		
 		mockMVC.perform(patch("/bills/{id}", "0")
@@ -962,7 +999,7 @@ class BankControllerTest {
 		verify(billService).transfer(operation);
 		verify(billService).external(operation);
 		verify(billService).outward(operation);
-		verify(restTemplate).postForEntity(anyString(), anyString(), any(Class.class));
+		verify(restClient, times(2)).post();
 	}
 	
 	@Test
@@ -981,9 +1018,13 @@ class BankControllerTest {
 		doThrow(new PaymentException("Wrong currency type of the target bill"))
 			.when(billService).external(operation);
 		
-		when(restTemplate.postForEntity(anyString(), anyString(), any(Class.class)))
-			.thenReturn(new ResponseEntity<>(new String
-					("Wrong currency type SEA for the target bill 22"), HttpStatus.BAD_REQUEST));
+		when(restClient
+		.post() 
+		.uri(anyString()) 
+		.body(anyString()) 
+		.retrieve() 
+		.toEntity(String.class))
+			.thenReturn(new ResponseEntity<>(new String("Wrong currency type SEA for the target bill 22"), HttpStatus.BAD_REQUEST));
 				
 		mockMVC.perform(patch("/bills/{id}", "0")
 														.param("recipient", "22")
@@ -1034,7 +1075,7 @@ class BankControllerTest {
 		verify(billService, times(3)).getBillDTO(anyInt());
 		verify(billService).transfer(operation);
 		verify(billService).external(operation);
-		verify(restTemplate).postForEntity(anyString(), anyString(), any(Class.class));
+		verify(restClient, times(2)).post();
 	}
 	
 	@Test

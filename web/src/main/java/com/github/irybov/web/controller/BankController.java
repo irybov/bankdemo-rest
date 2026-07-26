@@ -51,13 +51,14 @@ import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.ResourceAccessException;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.RestClient;
 import org.springframework.web.client.UnknownHttpStatusCodeException;
 import org.springframework.web.servlet.HandlerMapping;
 import org.springframework.web.servlet.ModelAndView;
@@ -108,7 +109,7 @@ public class BankController extends BaseController {
 	private OperationService operationService;
 	
 	@Autowired
-	private RestTemplate restTemplate;
+	private RestClient restClient;
 	
 	private final Executor executorService;
 	public BankController(Executor executorService) {
@@ -166,7 +167,7 @@ public class BankController extends BaseController {
 		{@ApiResponse(responseCode = "200", content = @Content(schema = @Schema(implementation = AccountResponse.class))), 
 		 @ApiResponse(responseCode = "403", description = "Security restricted information", content = @Content(mediaType = "text/plain"))})
 	@PreAuthorize("hasRole('CLIENT')")
-	@GetMapping("/accounts/{phone}")
+	@GetMapping(value = "/accounts/{phone}", produces = MediaType.APPLICATION_JSON_VALUE)
 	@ResponseBody
 	public AccountResponse getClientInfo(@PathVariable String phone, HttpServletResponse response) {
 
@@ -217,7 +218,7 @@ public class BankController extends BaseController {
 		{@ApiResponse(responseCode = "201", content = @Content(schema = @Schema(implementation = BillResponse.class))), 
 		 @ApiResponse(responseCode = "400", description = "Wrong currency provided", content = @Content(mediaType = "text/plain"))})
 	@PreAuthorize("hasRole('CLIENT')")
-	@PostMapping("/bills")
+	@PostMapping(value = "/bills", produces = MediaType.APPLICATION_JSON_VALUE)
 	@ResponseBody
 	public BillResponse createBill(@Valid @RequestBody BillRequest billRequest,
 			HttpServletResponse response) {
@@ -253,6 +254,7 @@ public class BankController extends BaseController {
 	@Operation(description = "Deletes the existing bill from database")
 	@PreAuthorize("hasRole('CLIENT')")
 	@DeleteMapping("/bills/{id}")
+	@ResponseBody
 	public void deleteBill(@PathVariable int id) {
 		log.info("Client {} deletes bill with id {}", authentication().getName(), id);
 		billService.deleteBill(id);
@@ -280,7 +282,7 @@ public class BankController extends BaseController {
 	@ApiResponses(value = 
 		{@ApiResponse(responseCode = "200", content = @Content(mediaType = "text/plain")), 
 		 @ApiResponse(responseCode = "404", content = @Content(mediaType = "text/plain"))})
-	@CrossOrigin(originPatterns = "*", methods = {RequestMethod.OPTIONS, RequestMethod.POST})
+//	@CrossOrigin(originPatterns = "*", methods = {RequestMethod.OPTIONS, RequestMethod.POST})
 	@PreAuthorize("hasRole('CLIENT')")
 	@GetMapping(value = "/bills/{id}", produces = MediaType.TEXT_PLAIN_VALUE)
 	@ResponseBody
@@ -336,12 +338,12 @@ public class BankController extends BaseController {
 		final Action action = Action.valueOf(params.get("action").toUpperCase());
 		com.github.irybov.database.entity.Operation operation;
 		switch(action) {		
-		case DEPOSIT:
+		case DEPOSIT -> {
 //			try {
 				operation = operationService.deposit
 				(Double.valueOf(params.get("amount")), params.get("action"), currency, id, "Demo");
 				billService.deposit(operation);
-				log.info("{} has been added to bill {}", params.get("amount"), id);
+				log.info("{} has been added to bill {}", params.get("amount"), id);}
 //			}
 //			catch (PaymentException exc) {
 /*				log.warn(exc.getMessage(), exc);
@@ -352,14 +354,13 @@ public class BankController extends BaseController {
 				response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
 				return "bill/payment";*/
 //			}
-			break;
 			
-		case WITHDRAW:
+		case WITHDRAW -> {
 //			try {
 				operation = operationService.withdraw
 				(Double.valueOf(params.get("amount")), params.get("action"), currency, id, "Demo");
 				billService.withdraw(operation);
-				log.info("{} has been taken from bill {}", params.get("amount"), id);
+				log.info("{} has been taken from bill {}", params.get("amount"), id);}
 //			}
 //			catch (PaymentException exc) {
 /*				log.warn(exc.getMessage(), exc);
@@ -370,9 +371,8 @@ public class BankController extends BaseController {
 				response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
 				return "bill/payment";*/
 //			}
-			break;
 			
-		case TRANSFER:						
+		case TRANSFER -> {
 //			try {
 				operation = operationService.transfer
 				(Double.valueOf(params.get("amount")), params.get("action"), currency, id, target, 
@@ -382,7 +382,7 @@ public class BankController extends BaseController {
 
 				executorService.execute(() -> {
 					activateEmitter(operation.getRecipient(), operation.getAmount());
-				});
+				});}
 //			}
 //			catch (PaymentException exc) {
 /*				log.warn(exc.getMessage(), exc);
@@ -393,9 +393,8 @@ public class BankController extends BaseController {
 				response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
 				return "bill/transfer";*/
 //			}
-			break;
 			
-		case EXTERNAL:
+		case EXTERNAL -> {
 			OperationRequest request = new OperationRequest(id, target, currency, 
 					Double.valueOf(params.get("amount")), params.get("bank"));
 			String json = null;
@@ -408,10 +407,14 @@ public class BankController extends BaseController {
 			
 			try {
 //				RestTemplate restTemplate = new RestTemplate();
-				ResponseEntity<String> result = restTemplate.postForEntity(externalURL+"/verify", 
-						json, String.class);
+				ResponseEntity<String> result = restClient
+				.post() 
+				.uri("/verify") 
+				.body(json) 
+				.retrieve() 
+				.toEntity(String.class);
 				
-				if(result.getStatusCodeValue() == 200) {
+				if(result.getStatusCode().value() == 200) {
 //					try {
 						operation = operationService.transfer
 						(Double.valueOf(params.get("amount")), params.get("action"), currency, id, 
@@ -440,7 +443,7 @@ public class BankController extends BaseController {
 //					response.setStatus(result.getStatusCodeValue());
 //					return "bill/external";
 					return new ResponseEntity<String>(result.getBody(), 
-							HttpStatus.valueOf(result.getStatusCodeValue()));
+							HttpStatus.valueOf(result.getStatusCode().value()));
 				}
 			}
 /*			catch(HttpClientErrorException | HttpServerErrorException | 
@@ -462,8 +465,7 @@ public class BankController extends BaseController {
 //				response.setStatus(HttpServletResponse.SC_SERVICE_UNAVAILABLE);
 //				return "bill/external";
 				return new ResponseEntity<String>(exc.getMessage(), HttpStatus.SERVICE_UNAVAILABLE);
-			}
-			break;
+			}}
 		}
 //		return "redirect:/accounts/show/" + phone;
 		return ResponseEntity.ok().body("Done!");
@@ -474,9 +476,8 @@ public class BankController extends BaseController {
 		{@ApiResponse(responseCode = "200", description = "Successfully received", content = @Content(mediaType = "text/plain")), 
 		 @ApiResponse(responseCode = "400", content = @Content(array = @ArraySchema(schema = @Schema(implementation = String.class)))),
 		 @ApiResponse(responseCode = "500", content = @Content(mediaType = "text/plain"))})
-//	@CrossOrigin(originPatterns = "${external.payment-service}", 
-//		methods = {RequestMethod.OPTIONS, RequestMethod.POST})
-	@PostMapping(path = "/bills/external",
+	@CrossOrigin(originPatterns = "${external.payment-service}", methods = {RequestMethod.OPTIONS, RequestMethod.POST})
+	@RequestMapping(path = "/bills/external",
 					consumes = {MediaType.APPLICATION_JSON_VALUE, MediaType.APPLICATION_XML_VALUE},
 					produces = {MediaType.APPLICATION_JSON_VALUE, MediaType.APPLICATION_XML_VALUE})
 	public ResponseEntity<String> receiveMoney(@Valid @RequestBody OperationRequest dto) {	

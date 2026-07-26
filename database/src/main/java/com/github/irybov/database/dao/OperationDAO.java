@@ -25,6 +25,7 @@ import com.querydsl.core.types.Order;
 import com.querydsl.core.types.OrderSpecifier;
 import com.querydsl.core.types.Predicate;
 import com.querydsl.core.types.dsl.PathBuilder;
+import com.querydsl.core.types.dsl.Wildcard;
 import com.querydsl.jpa.impl.JPAQuery;
 
 @Repository
@@ -140,10 +141,10 @@ public class OperationDAO {
 									.fetch();
 */		
 		long count = new JPAQuery<Operation>(entityManager)
-//					.select(QOperation.operation)
+					.select(Wildcard.count)
 					.from(QOperation.operation)
 					.where(where)
-					.fetchCount();
+					.fetchOne();
 		
 		return new PageImpl<>(operations, pageable, count);
 	}

@@ -19,6 +19,7 @@ import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
 import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.ClientHttpResponse;
 import org.springframework.http.converter.HttpMessageConverter;
@@ -28,7 +29,9 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.task.DelegatingSecurityContextAsyncTaskExecutor;
+import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
 import org.springframework.web.client.DefaultResponseErrorHandler;
+import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestTemplate;
 
 import com.github.irybov.service.service.AccountService;
@@ -36,10 +39,15 @@ import com.github.irybov.service.service.BillService;
 import com.github.irybov.service.service.OperationService;
 import com.github.irybov.web.validation.AccountValidator;
 
+import jakarta.validation.Validator;
+
 @EnableScheduling
 @Configuration
 @ComponentScan(basePackages = "com.github.irybov.web.config")
 public class WebAppConfig {
+
+    @Value("${external.payment-service}")
+	private String externalURL;
 
     @Autowired
     private ApplicationContext context;
@@ -50,7 +58,21 @@ public class WebAppConfig {
 	public DataSource datasource() {
 		return DataSourceBuilder.create().build();
 	}*/
-	
+
+    @Bean
+    @Primary
+    public Validator localValidatorFactoryBean() {
+        return new LocalValidatorFactoryBean();
+    }
+
+    @Bean
+    public RestClient restClient(RestClient.Builder builder) {
+        return builder
+                .baseUrl(externalURL)
+                .defaultStatusHandler(HttpStatusCode::isError, (request, response) -> {})
+                .build();
+    }
+
     @Bean
     public AccountService accountServiceAlias(@Value("accountService"+"${bean.service-impl}")
     String qualifier) {

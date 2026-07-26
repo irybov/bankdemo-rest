@@ -324,19 +324,41 @@ public class SecurityConfig {
                 .allowedMethods("*");
     }*/
 	
-//    @Bean
+    @Bean
     public CorsConfigurationSource corsConfigurationSource() {
 
 		UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
-		CorsConfiguration configuration = new CorsConfiguration();
-		configuration.setAllowedOrigins(Arrays.asList("http://" + uri + ":" + port));
+
+		CorsConfiguration external = new CorsConfiguration();
+		external.setAllowedOrigins(Arrays.asList(externalURL));
 //		configuration.setAllowedOriginPatterns(Arrays.asList("http://" + uri +":" + port));
-		configuration.setAllowedMethods(Arrays.asList("*"));
-		configuration.setAllowCredentials(true);
-		configuration.setExposedHeaders(Arrays.asList("*"));
+		external.setAllowedMethods(Arrays.asList(RequestMethod.OPTIONS.name(), RequestMethod.POST.name()));
+		external.setAllowCredentials(false);
+		external.setExposedHeaders(Arrays.asList("*"));
 //		configuration.setMaxAge(1800L);
-		configuration.setAllowedHeaders(Arrays.asList("*"));
-		source.registerCorsConfiguration("/**", configuration);
+		external.setAllowedHeaders(Arrays.asList("*"));
+		source.registerCorsConfiguration("/bills/external", external);
+
+		CorsConfiguration activation = new CorsConfiguration();
+		activation.setAllowedOrigins(Arrays.asList("*"));
+//		configuration.setAllowedOriginPatterns(Arrays.asList("http://" + uri +":" + port));
+		activation.setAllowedMethods(Arrays.asList(RequestMethod.GET.name()));
+		activation.setAllowCredentials(false);
+		activation.setExposedHeaders(Arrays.asList("*"));
+//		configuration.setMaxAge(1800L);
+		activation.setAllowedHeaders(Arrays.asList("*"));
+	    source.registerCorsConfiguration("/activate/*", activation);
+
+		CorsConfiguration internal = new CorsConfiguration();
+	 	internal.setAllowedOrigins(Arrays.asList("http://" + uri + ":" + "[*]"));
+//		configuration.setAllowedOriginPatterns(Arrays.asList("http://" + uri +":" + port));
+	 	internal.setAllowedMethods(Arrays.asList("*"));
+	 	internal.setAllowCredentials(true);
+	 	internal.setExposedHeaders(Arrays.asList("*"));
+//		configuration.setMaxAge(1800L);
+	 	internal.setAllowedHeaders(Arrays.asList("*"));
+		source.registerCorsConfiguration("/**", internal);
+
 		return source;
     }
 /*    
@@ -345,7 +367,7 @@ public class SecurityConfig {
         return new CorsFilter(corsConfigurationSource());
     }
 */
-    @Bean
+//    @Bean
     public WebMvcConfigurer corsConfigurer() {
         return new WebMvcConfigurer() {
             @Override

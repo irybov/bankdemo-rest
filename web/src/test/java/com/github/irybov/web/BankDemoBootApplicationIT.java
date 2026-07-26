@@ -237,18 +237,19 @@ public class BankDemoBootApplicationIT {
 			
 			hashPassword(ADMIN_PHONE, "gingerchick");
 			
-	        mockMVC.perform(get("/dox/swagger-ui/").with(httpBasic(ADMIN_PHONE, "gingerchick")))
-	    		.andExpect(status().isOk());
+	        mockMVC.perform(get("/dox/swagger-ui.html").with(httpBasic(ADMIN_PHONE, "gingerchick")))
+//	    		.andExpect(status().isOk());
+	    		.andExpect(status().is3xxRedirection())
+				.andExpect(redirectedUrl("/dox/swagger-ui/index.html"));
 		}
 		
-		@Disabled
 //		@WithMockUser(username = "1111111111", roles = "CLIENT")
 		@Test
 		void swagger_denied() throws Exception {
 			
 			hashPassword(CLIENT_PHONE, "supervixen");
 			
-	        mockMVC.perform(get("/dox/swagger-ui/").with(httpBasic(CLIENT_PHONE, "supervixen")))
+	        mockMVC.perform(get("/dox/swagger-ui.html").with(httpBasic(CLIENT_PHONE, "supervixen")))
 				.andExpect(status().isForbidden());
 		}
 
@@ -256,7 +257,7 @@ public class BankDemoBootApplicationIT {
 	    @Test
 	    void can_get_swagger_html() throws Exception {
 
-	        mockMVC.perform(get("/swagger-ui.html"))
+	        mockMVC.perform(get("/dox/swagger-ui.html"))
 	        	.andExpect(status().isOk());
 	    }
 		
@@ -940,7 +941,7 @@ public class BankDemoBootApplicationIT {
 			
 			mockMVC.perform(get("/bills/{id}", "1"))
 				.andExpect(status().isOk())
-				.andExpect(content().contentType(MediaType.valueOf("text/plain;charset=UTF-8")))
+				.andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_PLAIN))
 				.andExpect(content().string(equalTo("Admin Adminov")));
 			
 /*		    HttpHeaders headers = new HttpHeaders();
@@ -955,7 +956,7 @@ public class BankDemoBootApplicationIT {
 			
 			mockMVC.perform(get("/bills/{id}", "4"))
 				.andExpect(status().isNotFound())
-				.andExpect(content().contentType(MediaType.valueOf("text/plain;charset=UTF-8")))
+				.andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_PLAIN))
 				.andExpect(content().string(containsString("Target bill with id: 4 not found")));
 			
 			mockMVC.perform(patch("/bills/{id}", "1")
@@ -1215,7 +1216,7 @@ public class BankDemoBootApplicationIT {
 			HttpEntity<String> request = new HttpEntity<>(mapper.writeValueAsString(dto), headers);
 			ResponseEntity<String> response = testRestTemplate.postForEntity("/bills/external", 
 					request, String.class);
-			assertThat(response.getStatusCodeValue()).isEqualTo(HttpStatus.OK_200);
+			assertThat(response.getStatusCode().value()).isEqualTo(HttpStatus.OK_200);
 			assertThat(response.getBody()).isEqualTo("Successfully received");
 			
 			wireMockServer.verify(WireMock.exactly(1), 
