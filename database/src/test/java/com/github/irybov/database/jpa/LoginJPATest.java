@@ -46,7 +46,7 @@ class LoginJPATest {
 	
 	@BeforeAll
 	void prepare() {
-		
+		template.executeWithoutResult(status ->  {accountJPA.deleteAll();});
 		account = new Account
 				("Emilia", "Clarke", "5555555555", "clarke@greenmail.io", LocalDate.of(1986, 10, 23), "westendgirl", true);
 		account = template.execute(status ->  {return accountJPA.save(account);});	
@@ -79,10 +79,6 @@ class LoginJPATest {
 
     @AfterAll
     void clear() {
-    	template.executeWithoutResult(status ->  {
-    		loginJPA.deleteAll(logins);
-    		accountJPA.delete(account);
-    	});
     	account = null;
     	logins = null;
     	success = null;

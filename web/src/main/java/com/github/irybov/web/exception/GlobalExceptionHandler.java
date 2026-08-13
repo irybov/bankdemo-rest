@@ -29,8 +29,6 @@ import org.springframework.web.servlet.ModelAndView;
 import com.github.irybov.service.exception.PaymentException;
 import com.github.irybov.web.controller.AuthController;
 import com.github.irybov.web.controller.BankController;
-import com.github.irybov.web.validation.ValidationErrorResponse;
-import com.github.irybov.web.validation.Violation;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -43,14 +41,13 @@ public class GlobalExceptionHandler {
 	@ExceptionHandler(ConstraintViolationException.class)
 //	@ResponseBody
 //	ValidationErrorResponse onConstraintValidationException(ConstraintViolationException exc) {
-	List<Violation> handleConstraintValidation(ConstraintViolationException exc) {		
+	List<String> handleConstraintValidation(ConstraintViolationException exc) {		
 				
-	    ValidationErrorResponse error = new ValidationErrorResponse();	    
+		List<String> errors = new ArrayList<String>();
 	    for(ConstraintViolation<?> violation : exc.getConstraintViolations()) {
-	    	error.getViolations().add(new Violation(violation.getMessage()));
+	    	errors.add(violation.getMessage());
 	    }
-		List<Violation> violations = error.getViolations();
-		return violations;
+		return errors;
 	}
 	
 	@ResponseStatus(HttpStatus.BAD_REQUEST)

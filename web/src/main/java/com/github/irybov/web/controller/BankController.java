@@ -284,7 +284,7 @@ public class BankController extends BaseController {
 		 @ApiResponse(responseCode = "404", content = @Content(mediaType = "text/plain"))})
 //	@CrossOrigin(originPatterns = "*", methods = {RequestMethod.OPTIONS, RequestMethod.POST})
 	@PreAuthorize("hasRole('CLIENT')")
-	@GetMapping(value = "/bills/{id}", produces = MediaType.TEXT_PLAIN_VALUE)
+	@GetMapping("/bills/{id}")
 	@ResponseBody
 	public String checkOwner(@PathVariable int id, HttpServletResponse response) {
 		

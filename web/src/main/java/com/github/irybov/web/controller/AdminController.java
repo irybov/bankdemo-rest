@@ -41,10 +41,13 @@ import jakarta.servlet.http.HttpServletResponse;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.cloud.openfeign.SpringQueryMap;
 import org.springframework.core.io.InputStreamResource;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
+import org.springframework.data.web.PagedModel;
 import org.springframework.data.web.SortDefault;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpHeaders;
@@ -71,6 +74,7 @@ import com.github.irybov.service.service.AccountService;
 import com.github.irybov.service.service.BillService;
 import com.github.irybov.service.service.OperationService;
 import com.github.irybov.web.misc.PagebleAPI;
+import com.github.irybov.web.misc.RestPage;
 import com.opencsv.CSVWriter;
 
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -204,7 +208,7 @@ public class AdminController extends BaseController {
 		return "account/clients";
 	}*/
 	@Operation(description = "Returns list of all clients")
-	@GetMapping("/accounts")
+	@GetMapping(value = "/accounts", produces = MediaType.APPLICATION_OCTET_STREAM_VALUE)
 	public CompletableFuture<ResponseEntity<byte[]>> getClientsList(){
 		
 		return CompletableFuture.supplyAsync(() -> {
@@ -213,7 +217,9 @@ public class AdminController extends BaseController {
 			byte[] bytes = null;
 			try {bytes = data_2_gzip_converter(clients);} 
 			catch (IOException exc) {}
-			return ResponseEntity.ok().header(HttpHeaders.CONTENT_ENCODING, "gzip").body(bytes);
+			return ResponseEntity.ok()
+				.header(HttpHeaders.CONTENT_ENCODING, "gzip")
+				.body(bytes);
 		}, executorService)
 		.exceptionally(exc -> {
 			log.error(exc.getMessage(), exc);
@@ -262,8 +268,7 @@ public class AdminController extends BaseController {
 	public String changeAccountStatus(@PathVariable int id) {		
 		Boolean status = null;
 		status = accountService.changeStatus(id);
-		log.info("Admin {} changes active status of client {} to {}",
-							 authentication().getName(), id, status);
+		log.info("Admin {} changes active status of client {} to {}", authentication().getName(), id, status);
 		return status.toString();
 	}
 	
@@ -286,8 +291,7 @@ public class AdminController extends BaseController {
 		
 		Boolean status = null;
 		status = billService.changeStatus(id);
-		log.info("Admin {} changes active status of bill {} to {}",
-						   authentication().getName(), id, status);
+		log.info("Admin {} changes active status of bill {} to {}", authentication().getName(), id, status);
 		return status.toString();
 	}
 	
@@ -318,18 +322,16 @@ public class AdminController extends BaseController {
 	@PagebleAPI
 	@GetMapping("/operations/{id}/pageable")
 	@ResponseBody
-	public Page<OperationResponse> getOperationsPage(@PathVariable int id,
+	public RestPage<OperationResponse> getOperationsPage(@PathVariable int id,
 //			@RequestParam Optional<String> mindate, @RequestParam Optional<String> maxdate,
 //			@RequestParam Optional<Double> minval, @RequestParam Optional<Double> maxval,
 //			@RequestParam Optional<String> action, Pageable pageable) {
-			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) 
-	Optional<LocalDate> mindate, 
-			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) 
-	Optional<LocalDate> maxdate,
+			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) Optional<LocalDate> mindate, 
+			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) Optional<LocalDate> maxdate,
 			@RequestParam(required = false) Double minval, 
 			@RequestParam(required = false) Double maxval,
 			@RequestParam(required = false) String action, 
-			@SortDefault(sort = "id", direction = Sort.Direction.DESC) Pageable pageable) {
+			@SortDefault(sort = "id", direction = Sort.Direction.DESC) @PageableDefault Pageable pageable) {
 		
 //		final String FROM = mindate.orElse("1900-01-01");
 //		final String TO = maxdate.orElse(LocalDate.now().toString());
@@ -351,17 +353,15 @@ public class AdminController extends BaseController {
 									 authentication().getName(), id);
 		
 //		return operationService.getPage(id, action.orElse("_"),
-		return operationService.getPage(id, action, minval, maxval, dateFrom, dateTo, pageable);
+		return new RestPage<>(operationService.getPage(id, action, minval, maxval, dateFrom, dateTo, pageable));
 	}
 	
 	@Operation(description = "Exports bill's operations list to CSV file")
 //	@GetMapping("/operations/print/{id}")
-	@GetMapping(value = "/operations/{id}/print", 
-				produces = MediaType.APPLICATION_OCTET_STREAM_VALUE)
+	@GetMapping(value = "/operations/{id}/print", produces = MediaType.APPLICATION_OCTET_STREAM_VALUE)
 	@ResponseBody
 //	public void export2csv(@PathVariable int id, HttpServletResponse response) throws IOException {
-	public CompletableFuture<InputStreamResource> export2csv(@PathVariable int id, 
-			HttpServletResponse response) {
+	public CompletableFuture<InputStreamResource> export2csv(@PathVariable int id, HttpServletResponse response) {
 
 		CompletableFuture<List<OperationResponse>> futureOperations =
 				CompletableFuture.supplyAsync(() -> operationService.getAll(id), executorService);

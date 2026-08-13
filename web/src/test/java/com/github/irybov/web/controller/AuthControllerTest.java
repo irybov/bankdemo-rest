@@ -104,7 +104,7 @@ import com.github.irybov.web.security.JWTUtility;
 import net.bytebuddy.utility.RandomString;
 
 @WebMvcTest(AuthController.class)
-@Import(value = {SecurityConfig.class, SecurityBeans.class})
+@Import(value = {SecurityConfig.class, SecurityBeans.class, JWTUtility.class})
 @TestPropertySource(locations = "classpath:jwt.properties")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class AuthControllerTest {

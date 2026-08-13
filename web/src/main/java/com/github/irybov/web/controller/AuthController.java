@@ -20,6 +20,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -126,11 +127,11 @@ public class AuthController extends BaseController {
 */
 	@Operation(description = "Sends OTP to email")
 	@ApiResponses(value = 
-		{@ApiResponse(responseCode = "200", content = @Content(mediaType = "text/plain")), 
+		{@ApiResponse(responseCode = "200", content = @Content(mediaType = MediaType.TEXT_PLAIN_VALUE)), 
 		 @ApiResponse(responseCode = "400", content = @Content(array = @ArraySchema(schema = @Schema(implementation = String.class)))), 
-		 @ApiResponse(responseCode = "401", content = @Content(mediaType = "text/plain")), 
-		 @ApiResponse(responseCode = "404", content = @Content(mediaType = "text/plain"))})
-	@PostMapping("/login")
+		 @ApiResponse(responseCode = "401", content = @Content(mediaType = MediaType.TEXT_PLAIN_VALUE)), 
+		 @ApiResponse(responseCode = "404", content = @Content(mediaType = MediaType.TEXT_PLAIN_VALUE))})
+	@PostMapping(value = "/login", produces = MediaType.APPLICATION_JSON_VALUE)
 	@ResponseBody
 	public String getCode(@Valid @RequestBody LoginRequest loginRequest) {
 		
@@ -145,20 +146,21 @@ public class AuthController extends BaseController {
 	
 	@Operation(description = "Returns JWT")
 	@ApiResponses(value = 
-		{@ApiResponse(responseCode = "200", content = @Content(mediaType = "text/plain")), 
-		 @ApiResponse(responseCode = "417", content = @Content(mediaType = "text/plain"))})
+		{@ApiResponse(responseCode = "200", content = @Content(mediaType = MediaType.TEXT_PLAIN_VALUE)), 
+		 @ApiResponse(responseCode = "417", content = @Content(mediaType = MediaType.TEXT_PLAIN_VALUE))})
 	@GetMapping("/token")
 	@ResponseBody
-	public String getToken(@AuthenticationPrincipal UserDetails userDetails) {		
+	public String getToken(Authentication authentication) {
+		UserDetails userDetails = (UserDetails) authentication.getPrincipal();
 		return jwtUtility.generate(userDetails);
 	}
 	
 	@Operation(description = "Registers new account")
 	@ApiResponses(value = 
-		{@ApiResponse(responseCode = "200", description = "Check you email", content = @Content(mediaType = "text/plain")), 
+		{@ApiResponse(responseCode = "200", description = "Check you email", content = @Content(mediaType = MediaType.TEXT_PLAIN_VALUE)), 
 		 @ApiResponse(responseCode = "400", content = @Content(array = @ArraySchema(schema = @Schema(implementation = String.class)))), 
-		 @ApiResponse(responseCode = "500", content = @Content(mediaType = "text/plain"))})
-	@PostMapping("/register")
+		 @ApiResponse(responseCode = "500", content = @Content(mediaType = MediaType.TEXT_PLAIN_VALUE))})
+	@PostMapping(value = "/register", produces = MediaType.APPLICATION_JSON_VALUE)
 	public ResponseEntity<?> confirmRegistration(@RequestBody AccountRequest accountRequest,
 			BindingResult result) {
 		
@@ -196,10 +198,10 @@ public class AuthController extends BaseController {
 
 	@Operation(description = "Acivates account by email link")
 	@ApiResponses(value = 
-		{@ApiResponse(responseCode = "201", description = "Your account has been created", content = @Content(mediaType = "text/plain")), 
+		{@ApiResponse(responseCode = "201", description = "Your account has been created", content = @Content(mediaType = MediaType.TEXT_PLAIN_VALUE)), 
 		 @ApiResponse(responseCode = "400", content = @Content(array = @ArraySchema(schema = @Schema(implementation = String.class)))),
-		 @ApiResponse(responseCode = "409", content = @Content(mediaType = "text/plain")),
-		 @ApiResponse(responseCode = "410", description = "Link has been expired, try to register again", content = @Content(mediaType = "text/plain"))})
+		 @ApiResponse(responseCode = "409", content = @Content(mediaType = MediaType.TEXT_PLAIN_VALUE)),
+		 @ApiResponse(responseCode = "410", description = "Link has been expired, try to register again", content = @Content(mediaType = MediaType.TEXT_PLAIN_VALUE))})
 	@GetMapping("/activate/{tail}")
 //	@Validated
 	public ResponseEntity<String> activateAccount(@PathVariable 
