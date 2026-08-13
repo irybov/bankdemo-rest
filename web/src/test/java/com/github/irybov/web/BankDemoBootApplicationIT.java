@@ -631,7 +631,7 @@ public class BankDemoBootApplicationIT {
 			final LoginRequest loginRequest = new LoginRequest(PHONE, "superadmin");
 			hashPassword(PHONE, "superadmin");
 			cache.invalidateAll();
-/*						
+						
 			hashPassword(loginRequest.getPhone(), loginRequest.getPassword());
 			mockMVC.perform(post("/login")
 					.contentType(MediaType.APPLICATION_JSON)
@@ -639,32 +639,32 @@ public class BankDemoBootApplicationIT {
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$").isString())
 				.andExpect(content().string("Check your email"));
-*/			
-			ResponseEntity<String> response = 
-					restTemplate.postForEntity("/login", loginRequest, String.class);
-			assertEquals(response.getStatusCode(), org.springframework.http.HttpStatus.OK);
-			assertEquals(response.getBody(), "Check your email");
+			
+			// ResponseEntity<String> response = 
+			// 		restTemplate.postForEntity("/login", loginRequest, String.class);
+			// assertEquals(response.getStatusCode(), org.springframework.http.HttpStatus.OK);
+			// assertEquals(response.getBody(), "Check your email");
 			
 			Map<String, LoginRequest> map = cache.asMap();
 			List<String> keys = new ArrayList<>(map.keySet());
 			String code = keys.get(0);
-//			MvcResult result = mockMVC.perform(get("/token")
-//					.header(HttpHeaders.AUTHORIZATION, "OTP " + code))
-//				.andExpect(status().isOk())
-//				.andExpect(jsonPath("$").isString())
-//				.andReturn();
+			MvcResult result = mockMVC.perform(get("/token")
+					.header(HttpHeaders.AUTHORIZATION, "OTP " + code))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$").isString())
+				.andReturn();
 			
-		    HttpHeaders headers = new HttpHeaders();
-		    headers.add(HttpHeaders.AUTHORIZATION, "OTP " + code);
-	        String url = "http://" + uri + ":" + port + path + "/token";
-	        UriComponentsBuilder uriBuilder = UriComponentsBuilder.fromUriString(url);
-			response = restTemplate.exchange(
-					uriBuilder.toUriString(), HttpMethod.GET, new HttpEntity<>(headers), String.class);
-			assertEquals(response.getStatusCode(), org.springframework.http.HttpStatus.OK);
-		    assertEquals(response.getBody().getClass(), String.class);
+		    // HttpHeaders headers = new HttpHeaders();
+		    // headers.add(HttpHeaders.AUTHORIZATION, "OTP " + code);
+	        // String url = "http://" + uri + ":" + port + path + "/token";
+	        // UriComponentsBuilder uriBuilder = UriComponentsBuilder.fromUriString(url);
+			// response = restTemplate.exchange(
+			// 		uriBuilder.toUriString(), HttpMethod.GET, new HttpEntity<>(headers), String.class);
+			// assertEquals(response.getStatusCode(), org.springframework.http.HttpStatus.OK);
+		    // assertEquals(response.getBody().getClass(), String.class);
 			
-//			return result.getResponse().getContentAsString();
-			return response.getBody();
+			return result.getResponse().getContentAsString();
+			// return response.getBody();
 		}
 		
 		@Test
@@ -746,7 +746,7 @@ public class BankDemoBootApplicationIT {
 				.andExpect(jsonPath("$.bills.length()", is(2)));
 		}
 
-		@WithAnonymousUser
+		// @WithAnonymousUser
 		@Test
 		void can_get_operations_page() throws Exception {
 /* 			
