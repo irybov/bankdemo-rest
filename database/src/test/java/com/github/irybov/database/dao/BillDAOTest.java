@@ -20,6 +20,7 @@ import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.github.irybov.database.PostgreSQLContainerInitializer;
 import com.github.irybov.database.config.ModuleConfig;
 import com.github.irybov.database.dao.BillDAO;
 import com.github.irybov.database.entity.Account;
@@ -28,7 +29,7 @@ import com.github.irybov.database.entity.Bill;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @DataJpaTest
-@ContextConfiguration(classes = ModuleConfig.class)
+@ContextConfiguration(classes = ModuleConfig.class, initializers = PostgreSQLContainerInitializer.class)
 class BillDAOTest {
 	
 	@PersistenceContext

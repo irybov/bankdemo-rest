@@ -61,6 +61,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
@@ -90,6 +91,8 @@ import org.springframework.security.crypto.bcrypt.BCrypt;
 import org.springframework.security.test.context.support.WithAnonymousUser;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.security.test.context.support.WithUserDetails;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -102,6 +105,9 @@ import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyEmitter;
 import org.springframework.web.util.UriComponentsBuilder;
+import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -144,7 +150,26 @@ import com.icegreen.greenmail.util.ServerSetupTest;
 //@Sql("/test-data-h2.sql")
 @AutoConfigureMockMvc
 @Transactional
+@Testcontainers
+@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 public class BankDemoBootApplicationIT {
+	
+    @Container
+    static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:18.6-alpine")
+//    	.withReuse(true)
+    	.withUsername("postgres")
+    	.withPassword("2309");
+    @DynamicPropertySource
+    static void registerPgProperties(DynamicPropertyRegistry registry) {
+    	registry.add("spring.datasource.driver-class-name", postgres::getDriverClassName);
+    	registry.add("spring.liquibase.driver-class-name", postgres::getDriverClassName);
+        registry.add("spring.datasource.url", postgres::getJdbcUrl);
+        registry.add("spring.liquibase.url", postgres::getJdbcUrl);
+        registry.add("spring.datasource.username", postgres::getUsername);
+        registry.add("spring.liquibase.user", postgres::getUsername);
+        registry.add("spring.datasource.password", postgres::getPassword);
+        registry.add("spring.liquibase.password", postgres::getPassword);
+    }
 
 	@Autowired
 	private MockMvc mockMVC;
@@ -154,11 +179,7 @@ public class BankDemoBootApplicationIT {
 	@Autowired
 	@Qualifier("accountServiceAlias")
 	private AccountService accountService;
-/*	@Autowired
-	private AccountJPA jpa;
-	@Autowired
-	private AccountDAO dao;
-	*/
+
 	private static WireMockServer wireMockServer;
 	@Value("${external.payment-service}")
 	private static String externalURL;
@@ -173,26 +194,12 @@ public class BankDemoBootApplicationIT {
 	private Authentication authentication() {
 		return SecurityContextHolder.getContext().getAuthentication();
 	}
-	private void hashPassword(String phone, String password) {
-		
-		accountService.changePassword(phone, password);
-/*		
-		Account account = null;
-		if(accountService instanceof AccountServiceJPA) {
-			account = jpa.findByPhone(phone).get();
-			account.setPassword(BCrypt.hashpw(account.getPassword(), BCrypt.gensalt(4)));
-			jpa.saveAndFlush(account);
-		}
-		else if(accountService instanceof AccountServiceDAO) {
-			account = dao.getAccount(phone);
-			account.setPassword(BCrypt.hashpw(account.getPassword(), BCrypt.gensalt(4)));
-			dao.updateAccount(account);
-		}*/
-	}
+//	private void hashPassword(String phone, String password) {accountService.changePassword(phone, password);}
 
 	@Test
 	void context_loading(ApplicationContext context) {
 		assertThat(context).isNotNull();
+		assertThat(postgres.isRunning()).isTrue();
 	}
 	
     @Nested
@@ -217,7 +224,7 @@ public class BankDemoBootApplicationIT {
 		@Test
 		void actuator_forbidden() throws Exception {
 			
-			hashPassword("3333333333", "gingerchick");
+//			hashPassword("3333333333", "gingerchick");
 			
 	        mockMVC.perform(get("/actuator/").with(httpBasic("3333333333", "gingerchick")))
 	    		.andExpect(status().isForbidden());
@@ -237,7 +244,7 @@ public class BankDemoBootApplicationIT {
 		@Test
 		void swagger_allowed() throws Exception {
 			
-			hashPassword(ADMIN_PHONE, "gingerchick");
+//			hashPassword(ADMIN_PHONE, "gingerchick");
 			
 	        mockMVC.perform(get("/dox/swagger-ui.html").with(httpBasic(ADMIN_PHONE, "gingerchick")))
 //	    		.andExpect(status().isOk());
@@ -249,7 +256,7 @@ public class BankDemoBootApplicationIT {
 		@Test
 		void swagger_denied() throws Exception {
 			
-			hashPassword(CLIENT_PHONE, "supervixen");
+//			hashPassword(CLIENT_PHONE, "supervixen");
 			
 	        mockMVC.perform(get("/dox/swagger-ui.html").with(httpBasic(CLIENT_PHONE, "supervixen")))
 				.andExpect(status().isForbidden());
@@ -266,7 +273,7 @@ public class BankDemoBootApplicationIT {
 	    @Test
 	    void can_get_api_docs() throws Exception {
 	    	
-	    	hashPassword(ADMIN_PHONE, "gingerchick");
+//	    	hashPassword(ADMIN_PHONE, "gingerchick");
 
 	        mockMVC.perform(get("/dox/v3/api-docs").with(httpBasic(ADMIN_PHONE, "gingerchick")))
 				.andExpect(status().isOk())
@@ -276,7 +283,7 @@ public class BankDemoBootApplicationIT {
 	    @Test
 	    void denied_api_docs() throws Exception {
 	    	
-	    	hashPassword(CLIENT_PHONE, "supervixen");
+//	    	hashPassword(CLIENT_PHONE, "supervixen");
 
 	        mockMVC.perform(get("/dox/v3/api-docs").with(httpBasic(CLIENT_PHONE, "supervixen")))
 				.andExpect(status().isForbidden());		
@@ -494,7 +501,7 @@ public class BankDemoBootApplicationIT {
 			cache.invalidateAll();
 			greenMail.purgeEmailFromAllMailboxes();
 			
-			hashPassword(PHONE, "superadmin");			
+//			hashPassword(PHONE, "superadmin");			
 			LoginRequest loginRequest = new LoginRequest(PHONE, "superadmin");			
 			mockMVC.perform(post("/login")
 					.contentType(MediaType.APPLICATION_JSON)
@@ -523,7 +530,7 @@ public class BankDemoBootApplicationIT {
 		@Test
 		void wrong_password() throws Exception {
 			
-			hashPassword(PHONE, "superadmin");
+//			hashPassword(PHONE, "superadmin");
 			LoginRequest loginRequest = new LoginRequest(PHONE, "localadmin");
 			
 			for(int i = 1; i < 4; i++) {
@@ -604,7 +611,7 @@ public class BankDemoBootApplicationIT {
 		void prepare() {		
 			populator = new ResourceDatabasePopulator();
 			populator.addScripts(new ClassPathResource("test-operations-h2.sql"));
-			populator.addScripts(new ClassPathResource("test-auth-h2.sql"));
+//			populator.addScripts(new ClassPathResource("test-auth-h2.sql"));
 			populator.execute(dataSource);
 		}
 		
@@ -629,10 +636,10 @@ public class BankDemoBootApplicationIT {
 			
 			final String PHONE = "0000000000";
 			final LoginRequest loginRequest = new LoginRequest(PHONE, "superadmin");
-			hashPassword(PHONE, "superadmin");
+//			hashPassword(PHONE, "superadmin");
 			cache.invalidateAll();
 						
-			hashPassword(loginRequest.getPhone(), loginRequest.getPassword());
+//			hashPassword(loginRequest.getPhone(), loginRequest.getPassword());
 			mockMVC.perform(post("/login")
 					.contentType(MediaType.APPLICATION_JSON)
 					.content(mapper.writeValueAsString(loginRequest)))
@@ -810,8 +817,8 @@ public class BankDemoBootApplicationIT {
 		}
 		
 		@AfterAll void clear() {
-			populator.setScripts(new ClassPathResource("test-clean-data-h2.sql"));
-			populator.execute(dataSource);
+//			populator.setScripts(new ClassPathResource("test-clean-data-pg.sql"));
+//			populator.execute(dataSource);
 			populator = null;
 		}
 		
@@ -1016,7 +1023,7 @@ public class BankDemoBootApplicationIT {
 		void success_password_change() throws Exception {
 			
 			PasswordRequest pwDTO = new PasswordRequest("supervixen", "japanrocks");			
-			hashPassword(PHONE, "supervixen");
+//			hashPassword(PHONE, "supervixen");
 			
 			mockMVC.perform(patch("/accounts/{phone}", PHONE)
 						.contentType(MediaType.APPLICATION_JSON)
@@ -1033,7 +1040,7 @@ public class BankDemoBootApplicationIT {
 		void failure_password_change() throws Exception {
 			
 			PasswordRequest pwDTO = new PasswordRequest("superjapan", "vixenrocks");
-			hashPassword(PHONE, "supervixen");
+//			hashPassword(PHONE, "supervixen");
 			
 			mockMVC.perform(patch("/accounts/{phone}", PHONE)
 						.contentType(MediaType.APPLICATION_JSON)
@@ -1564,7 +1571,7 @@ public class BankDemoBootApplicationIT {
 			
 			cache.invalidateAll();
 			
-			hashPassword(loginRequest.getPhone(), loginRequest.getPassword());
+//			hashPassword(loginRequest.getPhone(), loginRequest.getPassword());
 			mockMVC.perform(post("/login")
 					.contentType(MediaType.APPLICATION_JSON)
 					.content(mapper.writeValueAsString(loginRequest)))
@@ -1665,7 +1672,7 @@ public class BankDemoBootApplicationIT {
 			
 			cache.invalidateAll();
 						
-			hashPassword(loginRequest.getPhone(), loginRequest.getPassword());
+//			hashPassword(loginRequest.getPhone(), loginRequest.getPassword());
 			mockMVC.perform(post("/login")
 					.contentType(MediaType.APPLICATION_JSON)
 					.content(mapper.writeValueAsString(loginRequest)))
@@ -1776,7 +1783,7 @@ public class BankDemoBootApplicationIT {
 				.andExpect(result -> assertEquals
 					("Wrong or expired code", result.getResolvedException().getMessage())));
 			
-			hashPassword(loginRequest.getPhone(), loginRequest.getPassword());
+//			hashPassword(loginRequest.getPhone(), loginRequest.getPassword());
 			mockMVC.perform(post("/login")
 					.contentType(MediaType.APPLICATION_JSON)
 					.content(mapper.writeValueAsString(loginRequest)))

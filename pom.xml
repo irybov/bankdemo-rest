@@ -34,7 +34,7 @@ xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/x
 		<maven-jar-plugin.version>3.5.0</maven-jar-plugin.version>
 		<tests.skip>true</tests.skip>
 		<mapstruct.version>1.6.3</mapstruct.version>
-		<lombok.version>1.18.46</lombok.version>
+		<lombok.version>1.18.48</lombok.version>
 		<spring.version>3.5.8</spring.version>
 		<querydsl.version>5.1.0</querydsl.version>
 		<wiremock.version>3.13.2</wiremock.version>
@@ -67,7 +67,7 @@ xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/x
 		<dependency>
 			<groupId>org.springdoc</groupId>
 			<artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
-			<version>3.0.3</version>
+			<version>2.8.5</version>
 			<!-- <scope>compile</scope> -->
 		</dependency>
     	<!-- <dependency>

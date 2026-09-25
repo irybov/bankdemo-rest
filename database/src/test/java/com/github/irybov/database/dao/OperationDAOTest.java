@@ -27,6 +27,7 @@ import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.github.irybov.database.PostgreSQLContainerInitializer;
 import com.github.irybov.database.config.ModuleConfig;
 import com.github.irybov.database.dao.OperationDAO;
 import com.github.irybov.database.entity.Operation;
@@ -36,7 +37,7 @@ import com.github.irybov.database.page.OperationPage;
 @Sql("/test-operations-h2.sql")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @DataJpaTest
-@ContextConfiguration(classes = ModuleConfig.class)
+@ContextConfiguration(classes = ModuleConfig.class, initializers = PostgreSQLContainerInitializer.class)
 class OperationDAOTest {
 	
 	@PersistenceContext

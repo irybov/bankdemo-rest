@@ -26,6 +26,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import com.github.irybov.database.PostgreSQLContainerInitializer;
 import com.github.irybov.database.config.ModuleConfig;
 import com.github.irybov.database.entity.Account;
 import com.github.irybov.database.entity.Role;
@@ -35,7 +36,7 @@ import com.github.irybov.database.jpa.AccountJPA;
 //@TestMethodOrder(OrderAnnotation.class)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @DataJpaTest
-@ContextConfiguration(classes = ModuleConfig.class)
+@ContextConfiguration(classes = ModuleConfig.class, initializers = PostgreSQLContainerInitializer.class)
 class AccountJPATest {
 	
     @Autowired

@@ -22,6 +22,7 @@ import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import com.github.irybov.database.PostgreSQLContainerInitializer;
 import com.github.irybov.database.config.ModuleConfig;
 import com.github.irybov.database.dao.LoginDAO;
 import com.github.irybov.database.entity.Account;
@@ -34,7 +35,7 @@ import com.github.irybov.database.entity.LoginSuccess.LoginSuccessBuilder;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @DataJpaTest
-@ContextConfiguration(classes = ModuleConfig.class)
+@ContextConfiguration(classes = ModuleConfig.class, initializers = PostgreSQLContainerInitializer.class)
 class LoginDAOTest {
 	
 	@PersistenceContext
