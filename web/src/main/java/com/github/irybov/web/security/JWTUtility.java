@@ -21,7 +21,7 @@ import com.auth0.jwt.interfaces.DecodedJWT;
 import com.github.irybov.service.security.AccountDetails;
 
 @Component
-@PropertySource("classpath:jwt.properties")
+//@PropertySource("classpath:jwt.properties")
 public class JWTUtility {
 	
     @Value("${secret}")

@@ -146,7 +146,7 @@ import com.icegreen.greenmail.util.GreenMailUtil;
 import com.icegreen.greenmail.util.ServerSetupTest;
 
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
-@TestPropertySource(locations = "classpath:jwt.properties")
+//@TestPropertySource(locations = "classpath:jwt.properties")
 //@Sql("/test-data-h2.sql")
 @AutoConfigureMockMvc
 @Transactional
