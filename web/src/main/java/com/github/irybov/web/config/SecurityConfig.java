@@ -1,5 +1,6 @@
 package com.github.irybov.web.config;
 
+import java.time.Duration;
 import java.util.Arrays;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -63,6 +64,11 @@ public class SecurityConfig {
 //	private int m_port;
 	@Value("${external.payment-service}")
 	private String externalURL;
+	
+    @Value("${REMOTE_USER}")
+    private String user;
+    @Value("${REMOTE_PASSWORD}")
+    private String password;
 
 	@Autowired
 	private JWTFilter jwtFilter;
@@ -139,8 +145,8 @@ public class SecurityConfig {
 		dao.setPasswordEncoder(passwordEncoder);
 		
         UserDetails remote = User.builder()
-                .username("remote")
-                .password(passwordEncoder.encode("remote"))
+                .username(user)
+                .password(passwordEncoder.encode(password))
                 .roles("REMOTE")
                 .build();
         
