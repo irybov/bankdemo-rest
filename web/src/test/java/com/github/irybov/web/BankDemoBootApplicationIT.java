@@ -34,6 +34,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -146,8 +147,6 @@ import com.icegreen.greenmail.util.GreenMailUtil;
 import com.icegreen.greenmail.util.ServerSetupTest;
 
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
-//@TestPropertySource(locations = "classpath:jwt.properties")
-//@Sql("/test-data-h2.sql")
 @AutoConfigureMockMvc
 @Transactional
 @Testcontainers
@@ -181,20 +180,20 @@ public class BankDemoBootApplicationIT {
 	private AccountService accountService;
 
 	private static WireMockServer wireMockServer;
-	@Value("${external.payment-service}")
-	private static String externalURL;
 	
 	@BeforeAll
 	static void prepare() {
-		wireMockServer = new WireMockServer(new WireMockConfiguration().port(4567));
+        wireMockServer = new WireMockServer(
+                WireMockConfiguration.options()
+                    .bindAddress("localhost")
+                    .port(4567)
+            );
 		wireMockServer.start();
-		WireMock.configureFor(externalURL, 4567);
 	}
+	@BeforeEach
+	void setup() {wireMockServer.resetAll();}
 	
-	private Authentication authentication() {
-		return SecurityContextHolder.getContext().getAuthentication();
-	}
-//	private void hashPassword(String phone, String password) {accountService.changePassword(phone, password);}
+	private Authentication authentication() {return SecurityContextHolder.getContext().getAuthentication();}
 
 	@Test
 	void context_loading(ApplicationContext context) {
@@ -208,14 +207,12 @@ public class BankDemoBootApplicationIT {
 //		@WithMockUser(username = "remote", roles = "REMOTE")
 		@Test
 		void actuator_allowed() throws Exception {
-			
 	        mockMVC.perform(get("/actuator/").with(httpBasic("remote", "remote")))
 	    		.andExpect(status().isOk());
 		}
 		
 		@Test
 		void actuator_denied() throws Exception {
-			
 	        mockMVC.perform(get("/actuator/"))
 	    		.andExpect(status().isUnauthorized());
 		}
@@ -223,9 +220,6 @@ public class BankDemoBootApplicationIT {
 //		@WithMockUser(username = "3333333333", roles = {"ADMIN", "CLIENT"})
 		@Test
 		void actuator_forbidden() throws Exception {
-			
-//			hashPassword("3333333333", "gingerchick");
-			
 	        mockMVC.perform(get("/actuator/").with(httpBasic("3333333333", "gingerchick")))
 	    		.andExpect(status().isForbidden());
 		}
@@ -243,9 +237,6 @@ public class BankDemoBootApplicationIT {
 		@Disabled
 		@Test
 		void swagger_allowed() throws Exception {
-			
-//			hashPassword(ADMIN_PHONE, "gingerchick");
-			
 	        mockMVC.perform(get("/dox/swagger-ui.html").with(httpBasic(ADMIN_PHONE, "gingerchick")))
 //	    		.andExpect(status().isOk());
 	    		.andExpect(status().is3xxRedirection())
@@ -255,9 +246,6 @@ public class BankDemoBootApplicationIT {
 //		@WithMockUser(username = "1111111111", roles = "CLIENT")
 		@Test
 		void swagger_denied() throws Exception {
-			
-//			hashPassword(CLIENT_PHONE, "supervixen");
-			
 	        mockMVC.perform(get("/dox/swagger-ui.html").with(httpBasic(CLIENT_PHONE, "supervixen")))
 				.andExpect(status().isForbidden());
 		}
@@ -265,16 +253,12 @@ public class BankDemoBootApplicationIT {
 	    @Disabled
 	    @Test
 	    void can_get_swagger_html() throws Exception {
-
 	        mockMVC.perform(get("/dox/swagger-ui.html"))
 	        	.andExpect(status().isOk());
 	    }
 		
 	    @Test
 	    void can_get_api_docs() throws Exception {
-	    	
-//	    	hashPassword(ADMIN_PHONE, "gingerchick");
-
 	        mockMVC.perform(get("/dox/v3/api-docs").with(httpBasic(ADMIN_PHONE, "gingerchick")))
 				.andExpect(status().isOk())
 				.andExpect(content().contentType(MediaType.APPLICATION_JSON));		
@@ -282,9 +266,6 @@ public class BankDemoBootApplicationIT {
 
 	    @Test
 	    void denied_api_docs() throws Exception {
-	    	
-//	    	hashPassword(CLIENT_PHONE, "supervixen");
-
 	        mockMVC.perform(get("/dox/v3/api-docs").with(httpBasic(CLIENT_PHONE, "supervixen")))
 				.andExpect(status().isForbidden());		
 		}
@@ -1808,8 +1789,6 @@ public class BankDemoBootApplicationIT {
 	}
 	
 	@AfterAll
-	static void clear() {
-		wireMockServer.stop();
-	}
+	static void clear() {wireMockServer.stop();}
 	
 }

@@ -73,7 +73,7 @@ import com.github.irybov.service.dto.OperationResponse;
 import com.github.irybov.service.service.AccountService;
 import com.github.irybov.service.service.BillService;
 import com.github.irybov.service.service.OperationService;
-import com.github.irybov.web.misc.PagebleAPI;
+import com.github.irybov.web.misc.PageableAPI;
 import com.github.irybov.web.misc.RestPage;
 import com.opencsv.CSVWriter;
 
@@ -319,7 +319,7 @@ public class AdminController extends BaseController {
 		return "account/history";
 	}*/
 	@Operation(description = "Returns filtered pageable list of bill's operations")
-	@PagebleAPI
+	@PageableAPI
 	@GetMapping("/operations/{id}/pageable")
 	@ResponseBody
 	public RestPage<OperationResponse> getOperationsPage(@PathVariable int id,

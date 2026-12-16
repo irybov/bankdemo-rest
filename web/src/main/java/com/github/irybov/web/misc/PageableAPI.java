@@ -23,4 +23,4 @@ import io.swagger.v3.oas.annotations.media.Schema;
                     "Default sort order is ascending. " +
                     "Multiple sort criteria are supported.")
 })
-public @interface PagebleAPI {}
+public @interface PageableAPI {}

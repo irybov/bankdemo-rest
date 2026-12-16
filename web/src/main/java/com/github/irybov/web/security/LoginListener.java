@@ -66,7 +66,7 @@ public class LoginListener {
 			String phone = token.getName();
 			if(phone.equals("remote")) return;
 			
-			template.setReadOnly(true);
+//			template.setReadOnly(true);
 			if(impl.equals("JPA")) {
 				Optional<Account> optional  = template.execute(status ->  {
 					return accountJPA.findByPhone(phone);
@@ -79,7 +79,7 @@ public class LoginListener {
 				if(account == null) throw new UsernameNotFoundException
 										("User " + phone + " not found");
 			}
-			template.setReadOnly(false);
+//			template.setReadOnly(false);
 		
 			if(event instanceof AuthenticationFailureBadCredentialsEvent) {
 				
@@ -105,6 +105,7 @@ public class LoginListener {
 //				template.setReadOnly(false);
 				
 				if(failure.getAccount() != null) {lockAccount(failure.getAccount().getId());}
+				
 			}
 			else if(event instanceof AuthenticationSuccessEvent) {
 				
@@ -127,7 +128,7 @@ public class LoginListener {
 	private void lockAccount(int id) {
 		List<? extends Login> failures = null;
 		
-		template.setReadOnly(true);
+//		template.setReadOnly(true);
 		if(impl.equals("JPA")) {
 			failures = template.execute(status ->  {
 				return loginJPA.findByAccountIdAndCreatedAtIsAfter
@@ -139,7 +140,7 @@ public class LoginListener {
 				return loginDAO.getByTime(id, OffsetDateTime.now().minusHours(1L));
 			});
 		}		
-		template.setReadOnly(false);
+//		template.setReadOnly(false);
 		
 		if(failures.size() > 2) {
 			account.setActive(false);
