@@ -1,7 +1,7 @@
 package com.github.irybov.service.mapper;
 
 import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -11,7 +11,6 @@ import org.mapstruct.factory.Mappers;
 
 import com.github.irybov.database.entity.Operation;
 import com.github.irybov.service.dto.OperationResponse;
-import com.github.irybov.service.mapper.OperationMapper;
 
 class OperationMapperTest {
 

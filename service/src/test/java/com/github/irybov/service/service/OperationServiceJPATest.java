@@ -4,9 +4,7 @@ import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
-//import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
-//import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -30,7 +28,6 @@ import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.MockitoAnnotations;
 import org.mockito.Spy;
-//import org.modelmapper.ModelMapper;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -42,7 +39,6 @@ import com.github.irybov.database.jpa.OperationJPA;
 import com.github.irybov.database.page.OperationPage;
 import com.github.irybov.service.dto.OperationResponse;
 import com.github.irybov.service.mapper.OperationMapperImpl;
-import com.github.irybov.service.service.OperationServiceJPA;
 import com.querydsl.core.types.ExpressionUtils;
 import com.querydsl.core.types.Predicate;
 
@@ -50,8 +46,6 @@ class OperationServiceJPATest {
 	
 	@Spy
 	private OperationMapperImpl mapStruct;
-//	@Spy
-//	private ModelMapper modelMapper;
 	@Mock
 	private OperationJPA operationJPA;
 	@InjectMocks
@@ -73,7 +67,6 @@ class OperationServiceJPATest {
 		autoClosable = MockitoAnnotations.openMocks(this);
 		operationService = new OperationServiceJPA();
 		ReflectionTestUtils.setField(operationService, "operationJPA", operationJPA);
-//		ReflectionTestUtils.setField(operationService, "modelMapper", modelMapper);
 		ReflectionTestUtils.setField(operationService, "mapStruct", mapStruct);
 	}
 

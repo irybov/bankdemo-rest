@@ -4,45 +4,29 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-import jakarta.mail.MessagingException;
-import jakarta.persistence.PersistenceException;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
-import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Size;
-
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
-import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.AuthenticationException;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
-import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.stereotype.Controller;
-import org.springframework.ui.Model;
 import org.springframework.util.ConcurrentReferenceHashMap;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.FieldError;
-import org.springframework.validation.annotation.Validated;
 import org.springframework.validation.Validator;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseBody;
-import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.irybov.service.dto.AccountRequest;
-import com.github.irybov.service.dto.AccountResponse;
 import com.github.irybov.service.dto.LoginRequest;
 import com.github.irybov.service.security.AccountDetails;
 import com.github.irybov.service.security.AccountDetailsService;
@@ -50,13 +34,17 @@ import com.github.irybov.service.security.EmailService;
 import com.github.irybov.service.service.AccountService;
 import com.github.irybov.web.security.JWTUtility;
 
-import io.swagger.v3.oas.annotations.tags.Tag;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.ArraySchema;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
-import io.swagger.v3.oas.annotations.media.Content;
-import io.swagger.v3.oas.annotations.media.ArraySchema;
-import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.mail.MessagingException;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import lombok.extern.slf4j.Slf4j;
 
 @Tag(name = "Controller for users authorization and registration")
@@ -88,43 +76,6 @@ public class AuthController extends BaseController {
 	@Autowired
 	private Cache<String, LoginRequest> cache;
 
-/*	@ApiOperation("Returns apllication's start html-page")
-	@GetMapping("/home")
-	public String getStartPage() {
-		return "auth/home";
-	}
-	
-	@ApiOperation("Returns registration html-page")
-	@GetMapping("/register")
-	public String createAccount(Model model) {
-		model.addAttribute("account", new AccountRequest());
-		return "auth/register";
-	}
-	
-	@ApiOperation("Returns login form html-page")
-	@GetMapping("/login")
-	public String getLoginForm() {
-		return "auth/login";
-	}*/
-/*	
-	@ApiOperation("Returns welcome html-page")
-	@GetMapping("/success")
-	public String getRegistrationForm(Model model, RedirectAttributes redirectAttributes) {
-		
-		AccountResponse account;
-		try {
-			account = accountService.getAccountDTO(authentication().getName());
-			model.addAttribute("account", account);
-			log.info("User {} has enter the system", account.getPhone());
-			return "auth/success";
-		}
-		catch (PersistenceException exc) {
-			log.error(exc.getMessage(), exc);
-			redirectAttributes.addFlashAttribute("message", exc.getMessage());
-			return "redirect:/home";
-		}
-	}
-*/
 	@Operation(description = "Sends OTP to email")
 	@ApiResponses(value = 
 		{@ApiResponse(responseCode = "200", content = @Content(mediaType = MediaType.TEXT_PLAIN_VALUE)), 
@@ -161,8 +112,7 @@ public class AuthController extends BaseController {
 		 @ApiResponse(responseCode = "400", content = @Content(array = @ArraySchema(schema = @Schema(implementation = String.class)))), 
 		 @ApiResponse(responseCode = "500", content = @Content(mediaType = MediaType.TEXT_PLAIN_VALUE))})
 	@PostMapping(value = "/register", produces = MediaType.APPLICATION_JSON_VALUE)
-	public ResponseEntity<?> confirmRegistration(@RequestBody AccountRequest accountRequest,
-			BindingResult result) {
+	public ResponseEntity<?> confirmRegistration(@RequestBody AccountRequest accountRequest, BindingResult result) {
 		
 		accountValidator.validate(accountRequest, result);
 		if(result.hasErrors()) {

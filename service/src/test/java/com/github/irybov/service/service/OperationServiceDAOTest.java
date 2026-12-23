@@ -9,7 +9,6 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.mock;
-//import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -30,7 +29,6 @@ import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.MockitoAnnotations;
 import org.mockito.Spy;
-//import org.modelmapper.ModelMapper;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -42,14 +40,11 @@ import com.github.irybov.database.entity.Operation;
 import com.github.irybov.database.page.OperationPage;
 import com.github.irybov.service.dto.OperationResponse;
 import com.github.irybov.service.mapper.OperationMapperImpl;
-import com.github.irybov.service.service.OperationServiceDAO;
 
 class OperationServiceDAOTest {
 	
 	@Spy
 	private OperationMapperImpl mapStruct;
-//	@Spy
-//	private ModelMapper modelMapper;
 	@Mock
 	private OperationDAO operationDAO;
 	@InjectMocks
@@ -71,7 +66,6 @@ class OperationServiceDAOTest {
 		autoClosable = MockitoAnnotations.openMocks(this);
 		operationService = new OperationServiceDAO();
 		ReflectionTestUtils.setField(operationService, "operationDAO", operationDAO);
-//		ReflectionTestUtils.setField(operationService, "modelMapper", modelMapper);
 		ReflectionTestUtils.setField(operationService, "mapStruct", mapStruct);
 	}
 	

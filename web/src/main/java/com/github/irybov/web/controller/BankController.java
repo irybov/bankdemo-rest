@@ -5,48 +5,24 @@ import java.io.FileReader;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.FileSystems;
-import java.util.ArrayList;
 import java.util.Currency;
 import java.util.HashSet;
-import java.util.List;
-//import java.util.EnumSet;
 import java.util.Map;
 import java.util.Scanner;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
-
-import jakarta.annotation.PostConstruct;
-import jakarta.persistence.EntityNotFoundException;
-import jakarta.persistence.PersistenceException;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
-import jakarta.validation.ConstraintViolation;
-import jakarta.validation.Valid;
-import jakarta.validation.Validation;
-import jakarta.validation.Validator;
-import jakarta.validation.ValidatorFactory;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
-//import org.springframework.data.domain.Page;
-//import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
-import org.springframework.ui.Model;
-import org.springframework.ui.ModelMap;
-import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.CrossOrigin;
-//import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -55,16 +31,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
-import org.springframework.web.client.HttpClientErrorException;
-import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
-import org.springframework.web.client.UnknownHttpStatusCodeException;
-import org.springframework.web.servlet.HandlerMapping;
-import org.springframework.web.servlet.ModelAndView;
-import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyEmitter;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
-import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.github.irybov.service.dto.AccountResponse;
@@ -72,8 +41,6 @@ import com.github.irybov.service.dto.BillRequest;
 import com.github.irybov.service.dto.BillResponse;
 import com.github.irybov.service.dto.OperationRequest;
 import com.github.irybov.service.dto.PasswordRequest;
-//import com.github.irybov.database.entity.Operation;
-import com.github.irybov.service.exception.PaymentException;
 import com.github.irybov.service.exception.RegistrationException;
 import com.github.irybov.service.service.AccountService;
 import com.github.irybov.service.service.BillService;
@@ -81,15 +48,20 @@ import com.github.irybov.service.service.OperationService;
 import com.github.irybov.web.exception.PrivacyException;
 import com.github.irybov.web.misc.Action;
 import com.github.irybov.web.misc.EmitterPayload;
+import com.github.irybov.web.misc.SseNotificationRegistry;
 
-import io.swagger.v3.oas.annotations.tags.Tag;
 import io.swagger.v3.oas.annotations.Hidden;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.ArraySchema;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
-import io.swagger.v3.oas.annotations.media.Content;
-import io.swagger.v3.oas.annotations.media.ArraySchema;
-import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.annotation.PostConstruct;
+import jakarta.persistence.EntityNotFoundException;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 
 @Tag(name = "Controller for client's actions")
@@ -112,11 +84,11 @@ public class BankController extends BaseController {
 	private RestClient restClient;
 	
 	private final Executor executorService;
-	public BankController(Executor executorService) {
+	private final SseNotificationRegistry registry;
+	public BankController(Executor executorService, SseNotificationRegistry registry) {
 		this.executorService = executorService;
+		this.registry = registry;
 	}
-
-	private Map<String, SseEmitter> emitters = new ConcurrentHashMap<>();
 	
 	@Value("${external.payment-service}")
 	private String externalURL;
@@ -131,7 +103,6 @@ public class BankController extends BaseController {
 		if(!dir.exists()) {new File(PATH).mkdir();}		
 		File file = new File(PATH + SLASH + "currencies.txt");
 		
-//		if(file.exists() & file.length() > 2) {			
 		try(Scanner scanner = new Scanner(new FileReader(file))) {
 			while(scanner.hasNextLine()) {
 				String line = scanner.nextLine();
@@ -149,17 +120,6 @@ public class BankController extends BaseController {
 			log.error(exc.getMessage(), exc);
 			throw new UncheckedIOException(exc);
 		}
-/*		}
-		else {
-			Currency usd = Currency.getInstance("USD");
-			currencies.add(usd);
-			Currency eur = Currency.getInstance("EUR");
-			currencies.add(eur);
-			Currency gbp = Currency.getInstance("GBP");
-			currencies.add(gbp);
-			Currency rub = Currency.getInstance("RUB");
-			currencies.add(rub);
-		}*/
 	}
 	
 	@Operation(description = "Returns client's private information")
@@ -174,45 +134,14 @@ public class BankController extends BaseController {
 		String current = authentication().getName();
 		if(!current.equals(phone)) {
 			log.warn("User {} tries to get protected information about {}", current, phone);
-//			response.setStatus(HttpServletResponse.SC_FORBIDDEN);
 			throw new PrivacyException("Security restricted information");
 		}
-
-/*		try {
-			if(!accountService.verifyAccount(phone, current)) {
-				modelMap.addAttribute("message", "Security restricted information");
-				log.warn("User {} tries to get protected information", current);
-				return "forward:/accounts/show/" + current;
-			}
-		}
-		catch (PersistenceException exc) {
-			log.error(exc.getMessage(), exc);
-		}*/
 		
-		AccountResponse account = null;
-//		try {
-//			account = accountService.getAccountDTO(current);
-			account = accountService.getFullDTO(phone);
-/*		}
-		catch (PersistenceException exc) {
-			log.error(exc.getMessage(), exc);
-		}*/
-//		List<BillResponseDTO> bills = accountService.getBills(account.getId());
+		AccountResponse account = accountService.getFullDTO(phone);
 		log.info("User {} has enter own private area", account.getPhone());
 		return account;
 	}
 	
-/*	@PostMapping("/accounts/show")
-	public String createBill(@RequestParam String currency, ModelMap modelMap) {
-
-		String phone = authentication().getName();
-		if(currency.isEmpty()) {
-			modelMap.addAttribute("message", "Please choose currency type");
-			return getAccount(phone, modelMap);
-		}	
-		accountService.addBill(phone, currency);
-		return "redirect:/accounts/show/{phone}";
-	}*/
 	@Operation(description = "Creates a new bill in database")
 	@ApiResponses(value = 
 		{@ApiResponse(responseCode = "201", content = @Content(schema = @Schema(implementation = BillResponse.class))), 
@@ -220,21 +149,14 @@ public class BankController extends BaseController {
 	@PreAuthorize("hasRole('CLIENT')")
 	@PostMapping(value = "/bills", produces = MediaType.APPLICATION_JSON_VALUE)
 	@ResponseBody
-	public BillResponse createBill(@Valid @RequestBody BillRequest billRequest,
-			HttpServletResponse response) {
+	public BillResponse createBill(@Valid @RequestBody BillRequest billRequest, HttpServletResponse response) {
 
 		String currency = billRequest.getCurrency().toUpperCase();
 		if(currencies.contains(Currency.getInstance(currency))) {
 			log.info("Client {} creates new {} bill", billRequest.getPhone(), currency);
 	//		if(params.get("currency").isEmpty()) return "Please choose currency type";
 	//		if(params.get("phone").isEmpty()) phone = authentication().getName();		
-			BillResponse billResponse = null;
-	//		try {
-				billResponse = accountService.addBill(billRequest);
-	/*		}
-			catch (PersistenceException exc) {
-				log.error(exc.getMessage(), exc);
-			}*/
+			BillResponse billResponse = accountService.addBill(billRequest);
 			response.setStatus(HttpServletResponse.SC_CREATED);
 			return billResponse;
 		}
@@ -244,13 +166,6 @@ public class BankController extends BaseController {
 		}
 	}
 	
-/*	@PreAuthorize("hasRole('CLIENT')")
-	@DeleteMapping("/accounts/show/{phone}")
-	public String deleteBill(@PathVariable String phone, @RequestParam int id) {
-		billService.deleteBill(id);
-		return "forward:/accounts/show/{phone}";
-	}*/
-	
 	@Operation(description = "Deletes the existing bill from database")
 	@PreAuthorize("hasRole('CLIENT')")
 	@DeleteMapping("/bills/{id}")
@@ -259,30 +174,11 @@ public class BankController extends BaseController {
 		log.info("Client {} deletes bill with id {}", authentication().getName(), id);
 		billService.deleteBill(id);
 	}
-/*	
-	@ApiOperation("Returns specified operation's html-page")
-	@PreAuthorize("hasRole('CLIENT')")
-	@PostMapping("/bills/operate")
-	public String operateBill(@RequestParam Map<String, String> params, ModelMap modelMap) {
-		
-		modelMap.addAttribute("id", params.get("id"));
-		modelMap.addAttribute("action",  params.get("action"));
-		modelMap.addAttribute("balance", params.get("balance"));
-		
-		if(params.get("action").equals("transfer")) {
-			return "bill/transfer";
-		}
-		if(params.get("action").equals("external")) {
-			return "bill/external";
-		}
-		return "bill/payment";
-	}
-*/
+	
 	@Operation(description = "Checks recipient's name and surename")
 	@ApiResponses(value = 
 		{@ApiResponse(responseCode = "200", content = @Content(mediaType = "text/plain")), 
 		 @ApiResponse(responseCode = "404", content = @Content(mediaType = "text/plain"))})
-//	@CrossOrigin(originPatterns = "*", methods = {RequestMethod.OPTIONS, RequestMethod.POST})
 	@PreAuthorize("hasRole('CLIENT')")
 	@GetMapping("/bills/{id}")
 	@ResponseBody
@@ -514,58 +410,19 @@ public class BankController extends BaseController {
 	
 	@Hidden
 	@PreAuthorize("hasRole('CLIENT')")
-	@GetMapping(path = "/bills/notify")
-//	@GetMapping(path = "/bills/notify", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-	public SseEmitter registerEmitter(HttpServletResponse response) {
-		
-		String phone = authentication().getName();
-		SseEmitter emitter;
-//		HttpStatus status;
-		if(emitters.containsKey(phone)) {
-			emitter = emitters.get(phone);
-//			response.setStatus(HttpServletResponse.SC_OK);
-//			status = HttpStatus.OK;
-		}
-		else {
-			emitter = new SseEmitter(0L);
-			emitters.putIfAbsent(phone, emitter);				
-//			response.setStatus(HttpServletResponse.SC_CREATED);
-//			status = HttpStatus.CREATED;
-		}
-		emitter.onCompletion(()-> emitters.remove(phone, emitter));
-		emitter.onTimeout(()-> emitters.remove(phone, emitter));
-		emitter.onError((e)-> emitters.remove(phone, emitter));
-//		response.setContentType(MediaType.TEXT_EVENT_STREAM_VALUE);
-//		response.setStatus(HttpServletResponse.SC_OK);
-		return emitter;
-	}
-	private void activateEmitter(int id, double amount) {
-
-		BillResponse bill = billService.getBillDTO(id);
-		String phone = bill.getOwner().getPhone();
-		
-		if(emitters.containsKey(phone)) {
-			SseEmitter emitter = emitters.get(phone);
-			try {
-				String load = mapper.writeValueAsString(new EmitterPayload(id, amount));
-				emitter.send(load);
-//				emitter.send(load, MediaType.TEXT_EVENT_STREAM);
-//				emitter.complete();
-			}
-			catch (Exception exc) {
-				log.warn(exc.getMessage(), exc);
-				emitter.completeWithError(exc);
-			}
-		}
-	}
-	
-/*	@ApiOperation("Returns password's change html-page")
-	@PreAuthorize("hasRole('CLIENT') or hasRole('ADMIN')")
-	@GetMapping("/accounts/password/{phone}")
-	public String getPasswordForm(@PathVariable String phone, Model model) {
-		model.addAttribute("password", new PasswordRequest());
-		return "account/password";
-	}*/
+	@GetMapping(path = "/bills/notify", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+	public SseEmitter registerEmitter() {return registry.register(authentication().getName());}
+    private void activateEmitter(int id, double amount) {
+        try {
+            BillResponse bill = billService.getBillDTO(id);
+            String phone = bill.getOwner().getPhone();
+            String payload = mapper.writeValueAsString(new EmitterPayload(id, amount));
+            registry.send(phone, payload);
+        }
+        catch (Exception exc) {
+            log.warn(exc.getMessage(), exc);
+        }
+    }
 	
 	@Operation(description = "Submits password's change")
 	@ApiResponses(value = 
@@ -578,42 +435,15 @@ public class BankController extends BaseController {
 	public String submitPassword(@PathVariable String phone, 
 			@Valid @RequestBody PasswordRequest passwordRequest, HttpServletResponse response) {
 		
-//		try {
-			if(!accountService.comparePassword(passwordRequest.getOldPassword(), phone)) {
-				log.warn("User {} fails to confirm current password", authentication().getName());
-				response.setStatus(HttpServletResponse.SC_CONFLICT);
-				return "Current password mismatch";
-			}
-/*		}
-		catch (PersistenceException exc) {
-			log.error(exc.getMessage(), exc);
+		if(!accountService.comparePassword(passwordRequest.getOldPassword(), phone)) {
+			log.warn("User {} fails to confirm current password", authentication().getName());
+			response.setStatus(HttpServletResponse.SC_CONFLICT);
+			return "Current password mismatch";
 		}
-	*/	
-//		try {
-			accountService.changePassword(phone, passwordRequest.getNewPassword());
-/*		}
-		catch (PersistenceException exc) {
-			log.error(exc.getMessage(), exc);
-		}*/
-/*		if(authentication().getAuthorities().stream()
-				.anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"))) {
-			return "redirect:/accounts/search";
-		}
-		return "redirect:/accounts/show/{phone}";*/
+		accountService.changePassword(phone, passwordRequest.getNewPassword());
+			
 		log.info("User {} changes password to a new one", authentication().getName());
 		return "Password changed";
 	}
-
-/*	@GetMapping("/operations/list")
-	public String getOperations(@RequestParam int id, Model model) {
-		model.addAttribute("billId", id);
-		return "/account/history";
-	}
-	
-	@GetMapping("/operations/list/{id}")
-	@ResponseBody
-	public Page<OperationResponseDTO> get1page(@PathVariable int id, Pageable pageable) {
-		return operationService.getPage(id, pageable);
-	}*/
 	
 }

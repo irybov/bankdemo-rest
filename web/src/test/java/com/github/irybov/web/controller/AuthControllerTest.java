@@ -1,16 +1,12 @@
 package com.github.irybov.web.controller;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
-
 import static org.hamcrest.CoreMatchers.containsString;
 import static org.hamcrest.CoreMatchers.equalTo;
 import static org.hamcrest.CoreMatchers.hasItem;
-import static org.hamcrest.Matchers.hasSize;
-import static org.mockito.ArgumentMatchers.anyString;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.refEq;
-import static org.mockito.Mockito.doCallRealMethod;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
@@ -19,60 +15,34 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestBuilders.formLogin;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
-import static org.springframework.security.test.web.servlet.response.SecurityMockMvcResultMatchers.authenticated;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 import java.time.LocalDate;
 import java.util.Map;
 
-import jakarta.mail.MessagingException;
-import jakarta.persistence.PersistenceException;
-
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.Disabled;
-
-//import java.io.File;
-//import java.nio.file.Files;
-
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
-//import org.modelmapper.ModelMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.ApplicationContext;
-import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
-import org.springframework.context.annotation.Primary;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.core.userdetails.UserDetails;
-import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.bcrypt.BCrypt;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
-import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.security.test.context.support.WithMockUser;
-import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
@@ -81,26 +51,21 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.validation.Validator;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.benmanes.caffeine.cache.Cache;
-import com.github.irybov.service.dto.AccountRequest;
-import com.github.irybov.service.dto.AccountResponse;
-import com.github.irybov.service.dto.LoginRequest;
 import com.github.irybov.database.entity.Account;
-import com.github.irybov.service.exception.RegistrationException;
+import com.github.irybov.database.entity.Role;
+import com.github.irybov.service.dto.AccountRequest;
+import com.github.irybov.service.dto.LoginRequest;
 import com.github.irybov.service.security.AccountDetails;
 import com.github.irybov.service.security.AccountDetailsService;
 import com.github.irybov.service.security.EmailService;
-import com.github.irybov.database.entity.Role;
 import com.github.irybov.service.service.AccountService;
-import com.github.irybov.service.service.AccountServiceDAO;
-import com.github.irybov.service.service.AccountServiceJPA;
 import com.github.irybov.web.config.SecurityBeans;
 import com.github.irybov.web.config.SecurityConfig;
-import com.github.irybov.web.controller.AuthController;
 import com.github.irybov.web.security.JWTUtility;
 
+import jakarta.mail.MessagingException;
 import net.bytebuddy.utility.RandomString;
 
 @WebMvcTest(AuthController.class)
@@ -163,72 +128,6 @@ class AuthControllerTest {
 		accountRequest.setEmail(accountRequest.getSurname().toLowerCase() + mailbox);
 		return accountRequest;
 	}
-	
-/*	@Test
-	void can_get_start_html() throws Exception {
-		
-//		File home = new ClassPathResource("templates/auth/home.html").getFile();
-//		String html = new String(Files.readAllBytes(home.toPath()));
-		
-        mockMVC.perform(get("/home"))
-	        .andExpect(status().isOk())
-	//        .andExpect(content().string(html))
-	        .andExpect(content().string(containsString("Welcome!")))
-	        .andExpect(view().name("auth/home"));
-	}*/
-	
-/*	@Test
-	void can_get_registration_form() throws Exception {
-		
-        mockMVC.perform(get("/register"))
-	        .andExpect(status().isOk())
-	        .andExpect(content().string(containsString("Registration")))
-	        .andExpect(model().size(1))
-	        .andExpect(model().attributeExists("account"))
-	        .andExpect(view().name("auth/register"));
-	}*/
-
-/*	@Test
-	void can_get_login_form() throws Exception {
-		
-//		File login = new ClassPathResource("templates/auth/login.html").getFile();
-//		String html = new String(Files.readAllBytes(login.toPath()));
-		
-        mockMVC.perform(get("/login"))
-	        .andExpect(status().isOk())
-	//        .andExpect(content().string(html))
-	        .andExpect(content().string(containsString("Log In")))
-	        .andExpect(view().name("auth/login"));
-	}*/
-	
-/*	@WithMockUser(username = "0000000000", roles = {"ADMIN", "CLIENT"})
-	@Test
-	void can_get_menu_html() throws Exception {
-
-		ModelMapper modelMapper = new ModelMapper();
-		AccountResponse accountResponse = modelMapper.map(new Account
-				("Admin", "Adminov", "0000000000", LocalDate.of(2001, 01, 01), "superadmin", true), 
-				AccountResponse.class);
-		
-		when(accountService.getAccountDTO(anyString())).thenReturn(accountResponse);
-		
-		String roles = authentication().getAuthorities().toString();
-		assertThat(authentication().getName()).isEqualTo("0000000000");
-		assertThat(roles).isEqualTo("[ROLE_ADMIN, ROLE_CLIENT]");
-		
-		mockMVC.perform(get("/success"))
-			.andExpect(status().isOk())
-			.andExpect(authenticated())
-			.andExpect(content().string(containsString("Welcome!")))
-			.andExpect(content().string(containsString(accountResponse.getName()+" "
-					+accountResponse.getSurname())))
-			.andExpect(content().string(containsString(roles)))
-	        .andExpect(model().size(1))
-	        .andExpect(model().attribute("account", accountResponse))
-	        .andExpect(view().name("auth/success"));
-	    
-	    verify(accountService).getAccountDTO(anyString());
-	}*/
 	
 /*	@Test
 	void correct_user_creds() throws Exception {

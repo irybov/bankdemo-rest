@@ -2,6 +2,7 @@ package com.github.irybov.database.entity;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
+import java.time.temporal.ChronoUnit;
 
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
@@ -27,13 +28,12 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Bill {
 
-//	@EqualsAndHashCode.Exclude
+	@EqualsAndHashCode.Exclude
 	@Id
 	@GeneratedValue(strategy=GenerationType.IDENTITY)
 	@Column(updatable = false)
 	private Integer id;
 
-	@EqualsAndHashCode.Exclude
 	@Column(updatable = false)
 	private OffsetDateTime createdAt;
 	
@@ -42,8 +42,7 @@ public class Bill {
 	@Column(nullable = false)
 	private boolean isActive;
 	
-	@Column(nullable = false, columnDefinition = "Decimal(19,2) default '0.00'", 
-											scale = 2, precision = 2)
+	@Column(nullable = false, columnDefinition = "Decimal(19,2) default '0.00'", scale = 2, precision = 2)
 	private BigDecimal balance = BigDecimal.valueOf(0.00).setScale(2);
 
 	@Column(nullable = false, length=3, updatable = false)
@@ -65,11 +64,11 @@ public class Bill {
 	
 	@PrePersist
 	protected void onCreate() {
-		createdAt = OffsetDateTime.now();
+		createdAt = OffsetDateTime.now().truncatedTo(ChronoUnit.MICROS);
 	}
 	@PreUpdate
 	protected void onUpdate() {
-		updatedAt = OffsetDateTime.now();
+		updatedAt = OffsetDateTime.now().truncatedTo(ChronoUnit.MICROS);
 	}
 	
 }

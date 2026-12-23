@@ -1,6 +1,7 @@
 package com.github.irybov.service.service;
 
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 
 import org.springframework.data.domain.Page;
@@ -11,7 +12,7 @@ import com.github.irybov.service.dto.OperationResponse;
 
 public interface OperationService {
 
-	public default Operation transfer(double amount, String action, String currency, int sender, 
+	default Operation transfer(double amount, String action, String currency, int sender, 
 			int recipient, String bank) {
 		return Operation.builder()
 				.amount(amount)
@@ -19,36 +20,39 @@ public interface OperationService {
 				.currency(currency)
 				.sender(sender)
 				.recipient(recipient)
-				.createdAt(OffsetDateTime.now())
+				.createdAt(OffsetDateTime.now(ZoneOffset.UTC))
 				.bank(bank)
 				.build();
-	};
-	public default Operation deposit(double amount, String action, String currency, int recipient, 
+	}
+	default Operation deposit(double amount, String action, String currency, int recipient, 
 			String bank) {
 		return Operation.builder()
 				.amount(amount)
 				.action(action)
 				.currency(currency)
 				.recipient(recipient)
-				.createdAt(OffsetDateTime.now())
+				.createdAt(OffsetDateTime.now(ZoneOffset.UTC))
 				.bank(bank)
 				.build();
-	};
-	public default Operation withdraw(double amount, String action, String currency, int sender, 
+	}
+	default Operation withdraw(double amount, String action, String currency, int sender, 
 			String bank) {
 		return Operation.builder()
 				.amount(amount)
 				.action(action)
 				.currency(currency)
 				.sender(sender)
-				.createdAt(OffsetDateTime.now())
+				.createdAt(OffsetDateTime.now(ZoneOffset.UTC))
 				.bank(bank)
 				.build();
-	};
-	public OperationResponse getOne(long id);
-	public List<OperationResponse> getAll(int id);
-//	public Page<OperationResponse> getPage(int id, OperationPage page);
-	public Page<OperationResponse> getPage(int id, String action, Double minval, Double maxval,
+	}
+	
+	OperationResponse getOne(long id);
+	
+	List<OperationResponse> getAll(int id);
+	
+	Page<OperationResponse> getPage(int id, String action, double minval, double maxval,
 			OffsetDateTime mindate, OffsetDateTime maxdate, Pageable pageable);
-	public void save(Operation operation);
+	
+	void save(Operation operation);
 }

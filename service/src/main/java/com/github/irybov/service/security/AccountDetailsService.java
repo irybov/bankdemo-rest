@@ -1,11 +1,8 @@
 package com.github.irybov.service.security;
 
-import java.util.Optional;
-
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.beans.factory.annotation.Value;
-//import org.springframework.context.ApplicationContext;
+import org.springframework.security.authentication.DisabledException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
@@ -14,9 +11,8 @@ import org.springframework.transaction.annotation.Transactional;
 import com.github.irybov.database.dao.AccountDAO;
 import com.github.irybov.database.entity.Account;
 import com.github.irybov.database.jpa.AccountJPA;
-import com.github.irybov.service.service.AccountService;
-import com.github.irybov.service.service.AccountServiceDAO;
-import com.github.irybov.service.service.AccountServiceJPA;
+import com.github.irybov.service.domain.ActiveImpl;
+import com.github.irybov.service.domain.ImplMode;
 
 @Service
 public class AccountDetailsService implements UserDetailsService {
@@ -25,37 +21,30 @@ public class AccountDetailsService implements UserDetailsService {
 	private AccountJPA jpa;
 	@Autowired
 	private AccountDAO dao;
-/*	@Autowired
-	@Qualifier("accountServiceAlias")
-	private AccountService accountService;*/
-	
-//	@Value("${bean.service-impl}")
-	private String impl;
-/*	public AccountDetailsService(@Value("accountService"+"${bean.service-impl}") String impl) {
-		this.impl = impl;
-	}*/
+
 	@Autowired
-	public void setImpl(@Value("${bean.service-impl}") String impl) {this.impl = impl;}
-	public String getImpl() {return this.impl;}
+	public ActiveImpl activeImpl;
 		
-	@Transactional(readOnly = true, noRollbackFor = Exception.class)
+	@Transactional(readOnly = true)
 	@Override
-	public AccountDetails loadUserByUsername(String phone) throws UsernameNotFoundException {
+	public AccountDetails loadUserByUsername(String phone) throws AuthenticationException {
 		
-//		accountService = (AccountService) context.getBean("accountServiceAlias");
-		Account account = null;
-		if(impl.equals("JPA")) {
-//		if(accountService instanceof AccountServiceJPA) {
-			Optional<Account> optional = jpa.findByPhone(phone);
-			account = optional.orElseThrow(() -> 
-					new UsernameNotFoundException("User " + phone + " not found"));
-		}
-		else if(impl.equals("DAO")) {
-//		else if(accountService instanceof AccountServiceDAO) {
-			account = dao.getWithRoles(phone);
-			if(account == null) throw new UsernameNotFoundException("User " + phone + " not found");
-		}	
-		return new AccountDetails(account);
+	    ImplMode mode = activeImpl.get();
+	    Account account;
+	    switch (mode) {
+	        case JPA:
+	            account = jpa.findByPhone(phone)
+	                    .orElseThrow(() -> new UsernameNotFoundException("User " + phone + " not found"));
+	            break;
+	        case DAO:
+	            account = dao.getWithRoles(phone);
+	            if (account == null) throw new UsernameNotFoundException("User " + phone + " not found");
+	            break;
+	        default:
+	            throw new IllegalStateException("Unsupported impl mode: " + mode);
+	    }
+	    if (!account.isActive()) throw new DisabledException("User is disabled");
+	    return new AccountDetails(account);
 	}
 	
 }

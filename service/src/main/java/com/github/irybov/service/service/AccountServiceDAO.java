@@ -4,16 +4,11 @@ import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
-import java.util.stream.Collectors;
 
-import jakarta.persistence.NoResultException;
-import jakarta.persistence.PersistenceException;
-
-//import org.modelmapper.ModelMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.context.annotation.Lazy;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,6 +26,10 @@ import com.github.irybov.service.mapper.AccountMapper;
 import com.github.irybov.service.mapper.BillMapper;
 import com.github.irybov.service.mapper.CycleAvoidingMappingContext;
 
+import jakarta.persistence.EntityNotFoundException;
+import jakarta.persistence.NoResultException;
+import jakarta.persistence.PersistenceException;
+
 @Service
 @Transactional
 public class AccountServiceDAO implements AccountService {
@@ -38,12 +37,7 @@ public class AccountServiceDAO implements AccountService {
 	@Autowired
 	private AccountMapper accountMapper;
 	@Autowired
-//	@Lazy
 	private BillMapper billMapper;
-//	@Autowired
-//	private ModelMapper modelMapper;
-//	@Autowired
-//	AccountServiceDAO accountService;
 	@Autowired
 	private AccountDAO accountDAO;
 	
@@ -52,58 +46,62 @@ public class AccountServiceDAO implements AccountService {
 	private BillService billService;
 	
 	@Autowired
-	private BCryptPasswordEncoder bCryptPasswordEncoder;
+	private PasswordEncoder bCryptPasswordEncoder;
 	
-	public void saveAccount(AccountRequest accountRequest) throws RuntimeException {
+	public void saveAccount(AccountRequest accountRequest) {
 		
-//		LocalDate birthday = LocalDate.parse(accountRequestDTO.getBirthday());
 		if (accountRequest.getBirthday().until(LocalDate.now(), ChronoUnit.YEARS) < 18) {
 			throw new RegistrationException("You must be 18+ to register");
 		}
 		
-//		Account account = modelMapper.map(accountRequest, Account.class);
 		Account account = accountMapper.toModel(accountRequest, new CycleAvoidingMappingContext());
-		bCryptPasswordEncoder.encode(accountRequest.getPassword());
+		account.setPassword(bCryptPasswordEncoder.encode(accountRequest.getPassword()));
 		account.addRole(Role.CLIENT);
 		
 		try {
 			accountDAO.saveAccount(account);
 		}
-		catch (RuntimeException exc) {
-			throw new PersistenceException(exc.getMessage());
+		catch (PersistenceException exc) {
+			throw new DataIntegrityViolationException(exc.getMessage());
 		}
 	}
 	
 	@Transactional(readOnly = true, noRollbackFor = Exception.class)
-	public AccountResponse getFullDTO(String phone) throws NoResultException {
+	public AccountResponse getFullDTO(String phone) {
 		Account account = accountDAO.getWithBills(phone);
 		if(account == null) {
 			throw new NoResultException("Account with phone " + phone + " not found");
 		}
-//		AccountResponse dto = modelMapper.map(account, AccountResponse.class);
 		AccountResponse dto = accountMapper.toDTO(account, new CycleAvoidingMappingContext());
-/*		dto.setBills(account.getBills().stream()
-				.map(source -> modelMapper.map(source, BillResponse.class))
-				.collect(Collectors.toList()));*/
 		return dto;
 	}
+	
 	@Transactional(readOnly = true, noRollbackFor = Exception.class)
-	public AccountResponse getAccountDTO(String phone) throws NoResultException {
-//		return modelMapper.map(getAccount(phone), AccountResponse.class);
+	public AccountResponse getAccountDTO(String phone) {
 		return accountMapper.toDTO(getAccount(phone), new CycleAvoidingMappingContext());
 	}
 //	@Transactional(propagation = Propagation.MANDATORY, readOnly = true)
-	Account getAccount(String phone) throws NoResultException {
+	Account getAccount(String phone) {
 		Account account = accountDAO.getAccount(phone);
 		if(account == null) {
 			throw new NoResultException("Account with phone " + phone + " not found");
 		}
 		return account;
 	}
-/*	@Transactional(readOnly = true)
-	public AccountResponseDTO getById(int id) {
-		return new AccountResponseDTO(accountDAO.getById(id));
-	}*/
+	Account getAccount(int id) {
+	    Account account = accountDAO.getAccountForUpdate(id);
+	    if (account == null) {
+	        throw new EntityNotFoundException("Target account with id: " + id + " not found");
+	    }
+		return account;
+	}
+	
+	@Override
+	@Transactional(propagation = Propagation.MANDATORY)
+	public void lockForUpdate(int id) {
+		getAccount(id);
+	}
+	
 	@Transactional(propagation = Propagation.MANDATORY)
 	void updateAccount(Account account) {
 		accountDAO.updateAccount(account);
@@ -116,6 +114,7 @@ public class AccountServiceDAO implements AccountService {
 		}
 		return true;
 	}
+	
 	@Transactional(readOnly = true, noRollbackFor = Exception.class)
 	public Optional<String> getPhone(String phone){
 		return accountDAO.getPhone(phone);
@@ -133,27 +132,15 @@ public class AccountServiceDAO implements AccountService {
 		billService.saveBill(bill);
 		account.addBill(bill);
 		updateAccount(account);
-//		return modelMapper.map(bill, BillResponse.class);
 		return billMapper.toDTO(bill, new CycleAvoidingMappingContext());
 	}
-	
-/*	public void changeStatus(String phone) throws Exception {
-		
-		Account account = accountService.getAccount(phone);
-		if(account.isActive()) {
-			account.setActive(false);
-		}
-		else {
-			account.setActive(true);
-		}
-		accountService.updateAccount(account);
-	}*/
 	
 	public void changePassword(String phone, String password) throws NoResultException {
 		Account account = getAccount(phone);
 		account.setPassword(bCryptPasswordEncoder.encode(password));
 		updateAccount(account);
 	}
+	
 	@Transactional(readOnly = true, noRollbackFor = Exception.class)
 	public boolean comparePassword(String oldPassword, String phone) throws NoResultException {
 		Account account = getAccount(phone);
@@ -161,25 +148,14 @@ public class AccountServiceDAO implements AccountService {
 	}
 
 	public Boolean changeStatus(int id) {
-		
-		Account account = accountDAO.getById(id);
-		if(account.isActive()) {
-			account.setActive(false);
-		}
-		else {
-			account.setActive(true);
-		}
+		Account account = getAccount(id);
+		account.setActive(!account.isActive());
 		updateAccount(account);
 		return account.isActive();
 	}
 
 	@Transactional(readOnly = true, noRollbackFor = Exception.class)
 	public List<AccountResponse> getAll() {
-/*		return accountDAO.getAll()
-				.stream()
-//				.sorted((a1, a2) -> a1.getId() - a2.getId())
-				.map(source -> modelMapper.map(source, AccountResponse.class))
-				.collect(Collectors.toList());*/
 		return accountMapper.toList(accountDAO.getAll(), new CycleAvoidingMappingContext());
 	}
 	

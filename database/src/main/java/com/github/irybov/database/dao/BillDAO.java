@@ -1,10 +1,13 @@
 package com.github.irybov.database.dao;
 
+import java.sql.Statement;
 import java.util.List;
 
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
+import jakarta.persistence.PersistenceContext;
 
-import org.springframework.beans.factory.annotation.Autowired;
+import org.hibernate.Session;
 import org.springframework.stereotype.Repository;
 
 import com.github.irybov.database.entity.Bill;
@@ -12,7 +15,7 @@ import com.github.irybov.database.entity.Bill;
 @Repository
 public class BillDAO {
 
-	@Autowired
+	@PersistenceContext
 	private EntityManager entityManager;
 	
 	public void saveBill(Bill bill) {		
@@ -20,13 +23,13 @@ public class BillDAO {
 	}
 	
 	public void updateBill(Bill bill) {		
-		if(entityManager.contains(bill)) entityManager.merge(bill);
-		else saveBill(bill);
+		if (bill.getId() == null) entityManager.persist(bill);
+		else entityManager.merge(bill);
 	}
 	
 	public void deleteBill(int id) {	
 		Bill bill = getBill(id);
-		entityManager.remove(bill);
+		if (bill != null) entityManager.remove(bill);
 	}
 	
 	public Bill getBill(int id) {
@@ -60,6 +63,27 @@ public class BillDAO {
 		return entityManager.createQuery("SELECT b FROM Bill b WHERE b.owner.id=:id", Bill.class)
 							.setParameter("id", id)
 							.getResultList();
+	}
+	
+	public Bill getBillForUpdate(int id) {
+		setLockTimeout(3000);
+//		Map<String, Object> properties = Collections.singletonMap("javax.persistence.lock.timeout", 3000);
+//		return entityManager.find(Bill.class, id, LockModeType.PESSIMISTIC_WRITE, properties);
+		return entityManager.find(Bill.class, id, LockModeType.PESSIMISTIC_WRITE);
+	}
+	private void setLockTimeout(int timeoutMs) {
+		Session session = entityManager.unwrap(Session.class);
+		session.doWork(connection -> {
+			String dbProduct = connection.getMetaData().getDatabaseProductName();
+			try (Statement stmt = connection.createStatement()) {
+				if ("PostgreSQL".equalsIgnoreCase(dbProduct)) {
+					stmt.execute("SET LOCAL lock_timeout = '" + timeoutMs + "ms'");
+				}
+				else if ("H2".equalsIgnoreCase(dbProduct)) {
+					stmt.execute("SET LOCK_TIMEOUT " + timeoutMs);
+				}
+			}
+		});
 	}
 	
 }

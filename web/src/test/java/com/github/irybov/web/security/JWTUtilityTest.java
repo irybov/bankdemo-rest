@@ -16,9 +16,8 @@ import org.springframework.test.util.ReflectionTestUtils;
 import com.auth0.jwt.exceptions.JWTVerificationException;
 import com.auth0.jwt.interfaces.DecodedJWT;
 import com.github.irybov.database.entity.Account;
-import com.github.irybov.service.security.AccountDetails;
-import com.github.irybov.web.security.JWTUtility;
 import com.github.irybov.database.entity.Role;
+import com.github.irybov.service.security.AccountDetails;
 
 class JWTUtilityTest {
 	

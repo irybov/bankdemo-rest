@@ -9,4 +9,5 @@ public class EmitterPayload {
 
 	private int id;
 	private double income;
+//	private final BigDecimal balance;
 }

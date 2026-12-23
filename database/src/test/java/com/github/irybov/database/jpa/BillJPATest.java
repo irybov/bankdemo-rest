@@ -1,84 +1,157 @@
 package com.github.irybov.database.jpa;
 
-import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.Month;
 import java.util.List;
-import java.util.Optional;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
-import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestInstance;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
 import org.springframework.test.context.ContextConfiguration;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.github.irybov.database.PostgreSQLContainerInitializer;
 import com.github.irybov.database.config.ModuleConfig;
 import com.github.irybov.database.entity.Account;
 import com.github.irybov.database.entity.Bill;
-import com.github.irybov.database.jpa.AccountJPA;
-import com.github.irybov.database.jpa.BillJPA;
 
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @DataJpaTest
 @ContextConfiguration(classes = ModuleConfig.class, initializers = PostgreSQLContainerInitializer.class)
 class BillJPATest {
-	
-    @Autowired
-    private TransactionTemplate template;
+
+	@Autowired
+	private TestEntityManager entityManager;
 
 	@Autowired
 	private AccountJPA accountJPA;
+
 	@Autowired
 	private BillJPA billJPA;
-	
-	private Bill bill;
+
+	@Autowired
+	private PlatformTransactionManager txManager;
+
 	private Account account;
-	
-	@BeforeAll
-	void prepare() {
-		
-		account = new Account
-				("Emilia", "Clarke", "5555555555", "clarke@greenmail.io", LocalDate.of(1986, 10, 23), "westendgirl", true);
-		bill = new Bill("SEA", true, account);
-		
-		template.executeWithoutResult(status ->  {
-			billJPA.deleteAll();
-			billJPA.save(bill);
-			accountJPA.save(account);
-		});
+	private Bill bill;
+
+	@BeforeEach
+	void setUp() {
+		entityManager.getEntityManager().createNativeQuery("DELETE FROM {h-schema}bills").executeUpdate();
+		entityManager.getEntityManager().createNativeQuery("DELETE FROM {h-schema}roles").executeUpdate();
+		entityManager.getEntityManager().createNativeQuery("DELETE FROM {h-schema}accounts").executeUpdate();
+
+		account = accountJPA.save(new Account(
+				"Kylie", "Bunbury", "4444444444", "bunbury@greenmail.io",
+				LocalDate.of(1989, Month.JANUARY, 30), "blackmamba", true
+		));
+		bill = billJPA.save(new Bill("SEA", true, account));
+		flushAndClear();
 	}
 
 	@Test
-	void multi_test() {
-		
-		int id = bill.getId();
-		Optional<Bill> fromDB = billJPA.findById(id);
-		assertThat(fromDB.get()).isEqualTo(bill);
-		fromDB.get().setBalance(fromDB.get().getBalance().add(BigDecimal.valueOf(9.99)));
-		billJPA.save(fromDB.get());
-		Optional<Bill> updated = billJPA.findById(id);
-		assertThat(updated.get().getBalance()).isEqualTo(BigDecimal.valueOf(9.99));
-		assertThat(updated.get()).isEqualTo(fromDB.get());
-		billJPA.deleteById(id);
-		List<Bill> bills = billJPA.findAll();
-		assertThat(bills.size()).isEqualTo(0);
-		
-		bills = billJPA.findByOwnerId(4);
-		assertThat(bills.size()).isEqualTo(0);
+	void findByOwnerId_returnsOwnerBills() {
+		List<Bill> bills = billJPA.findByOwnerId(account.getId());
+		assertThat(bills).hasSize(1);
+		assertThat(bills.get(0).getId()).isEqualTo(bill.getId());
 	}
 
-    @AfterAll
-    void clear() {
-    	bill = null;
-    	template.executeWithoutResult(status ->  {accountJPA.delete(account);});
-    	account = null;
-    }
-	
+	@Test
+	void updateDetachedBill_persistsNewBalance() {
+		Bill detached = billJPA.findById(bill.getId()).orElseThrow(AssertionError::new);
+		flushAndClear();
+
+		detached.setBalance(detached.getBalance().add(BigDecimal.valueOf(9.99)));
+		billJPA.saveAndFlush(detached);
+		entityManager.clear();
+
+		Bill reloaded = billJPA.findById(bill.getId()).orElseThrow(AssertionError::new);
+		assertThat(reloaded.getBalance()).isEqualByComparingTo("9.99");
+	}
+
+	@Test
+	void deleteById_removesRecord() {
+		billJPA.deleteById(bill.getId());
+		flushAndClear();
+
+		assertThat(billJPA.findAll()).isEmpty();
+		assertThat(billJPA.findByOwnerId(account.getId())).isEmpty();
+	}
+	@Test
+	void findByIdForUpdateBlocksSecondTransaction() throws Exception {
+		TransactionTemplate requiresNew = new TransactionTemplate(txManager);
+		requiresNew.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+
+		int lockedBillId = requiresNew.execute(status -> {
+			Account acc = accountJPA.save(new Account(
+					"Kylie", "Bunbury", "5555555555", "lock@greenmail.io",
+					LocalDate.of(1989, Month.JANUARY, 30), "blackmamba", true
+			));
+			Bill saved = billJPA.saveAndFlush(new Bill("SEA", true, acc));
+			return saved.getId();
+		});
+
+		ExecutorService pool = Executors.newFixedThreadPool(2);
+		CountDownLatch locked = new CountDownLatch(1);
+		CountDownLatch release = new CountDownLatch(1);
+
+		try {
+			Future<?> holder = pool.submit(() -> requiresNew.executeWithoutResult(status -> {
+				assertThat(billJPA.findByIdForUpdate(lockedBillId)).isPresent();
+				locked.countDown();
+				try {
+					assertThat(release.await(5, TimeUnit.SECONDS)).isTrue();
+				} catch (InterruptedException e) {
+					Thread.currentThread().interrupt();
+					throw new RuntimeException(e);
+				}
+			}));
+
+			assertThat(locked.await(5, TimeUnit.SECONDS)).isTrue();
+
+			Future<?> waiter = pool.submit(() -> requiresNew.executeWithoutResult(status ->
+					assertThat(billJPA.findByIdForUpdate(lockedBillId)).isPresent()
+			));
+
+			assertThatThrownBy(() -> waiter.get(250, TimeUnit.MILLISECONDS))
+					.isInstanceOf(TimeoutException.class);
+
+			release.countDown();
+			holder.get(5, TimeUnit.SECONDS);
+			waiter.get(5, TimeUnit.SECONDS);
+		} finally {
+			release.countDown();
+			pool.shutdownNow();
+			requiresNew.executeWithoutResult(status -> {
+				Bill b = entityManager.find(Bill.class, lockedBillId);
+				if (b != null) {
+					Account acc = b.getOwner();
+					entityManager.remove(b);
+					if (acc != null) {
+						entityManager.remove(acc);
+					}
+				}
+			});
+		}
+	}
+
+	private void flushAndClear() {
+		entityManager.flush();
+		entityManager.clear();
+	}
 }

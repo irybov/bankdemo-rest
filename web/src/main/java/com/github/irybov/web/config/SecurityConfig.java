@@ -1,59 +1,41 @@
 package com.github.irybov.web.config;
 
-import java.time.Duration;
+import static org.springframework.security.config.Customizer.withDefaults;
+
 import java.util.Arrays;
 
 import org.springframework.beans.factory.annotation.Autowired;
-
-import static org.springframework.security.config.Customizer.withDefaults;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.security.servlet.PathRequest;
-
-//import javax.sql.DataSource;
-
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.security.authentication.AuthenticationManager;
-import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.annotation.authentication.builders.AuthenticationManagerBuilder;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.authentication.configurers.provisioning.InMemoryUserDetailsManagerConfigurer;
-import org.springframework.security.config.annotation.method.configuration.EnableGlobalMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
-import org.springframework.security.config.annotation.web.builders.WebSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configuration.WebSecurityCustomizer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
-import org.springframework.security.web.csrf.CsrfAuthenticationStrategy;
-import org.springframework.security.web.csrf.CsrfTokenRepository;
-import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
-//import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
-import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
-import org.springframework.web.filter.CorsFilter;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
-import com.github.irybov.service.security.AccountDetailsService;
 import com.github.irybov.web.security.JWTFilter;
 import com.github.irybov.web.security.OTPFilter;
 
 @EnableWebSecurity
 @Configuration
-//@EnableGlobalMethodSecurity(prePostEnabled = true)
 public class SecurityConfig {
 
 	@Value("${server.address}")
@@ -74,8 +56,6 @@ public class SecurityConfig {
 	private JWTFilter jwtFilter;
 //	@Autowired
 //	private OTPFilter otpFilter;
-//	@Autowired
-//	private DataSource dataSource;
 	private final PasswordEncoder passwordEncoder;
 	private final UserDetailsService accountDetailsService;
 	public SecurityConfig(PasswordEncoder passwordEncoder, UserDetailsService accountDetailsService) {
@@ -84,14 +64,9 @@ public class SecurityConfig {
 	}
 	
     private static final String[] WHITE_LIST_URLS = {
-//    		"/home", 
     		"/login", 
     		"/register", 
-//    		"/confirm", 
     		"/activate/*", 
-//    		"/webjars/**", 
-//    		"/css/**", 
-//    		"/js/**", 
 			"/bills/external"
     };
     private static final String[] SHARED_LIST_URLS = {
@@ -106,32 +81,7 @@ public class SecurityConfig {
     		"/accounts", 
     		"/bills/{id}/status", 
 			"/operations/{id}/*" 
-//			"/h2-console/**"
     };
-//    private static final String[] SWAGGER_LIST_URLS = {
-////    		"/configuration/**", 
-//			"/dox/swagger-ui/**", 
-//			"/dox/v*/api-docs/**"
-////    		"/webjars/**"
-//    };
-//    private static final String[] REMOTE_LIST_URLS = {
-//			"**/swagger*/**", 
-//			"/**/api-docs/**", 
-//    		"/actuator/**"
-//    };
-	
-/*	@Override
-	protected void configure(AuthenticationManagerBuilder auth) throws Exception {
-		
-		auth.jdbcAuthentication().dataSource(dataSource)
-			.usersByUsernameQuery("SELECT phone, password, is_active::int "
-								+ "FROM bankdemo.accounts WHERE phone=?")
-		    .authoritiesByUsernameQuery
-		    ("SELECT phone, roles FROM bankdemo.accounts AS a INNER JOIN bankdemo.roles AS r "
-		    + "ON a.id=r.account_id WHERE a.phone=?")
-		    .passwordEncoder(passwordEncoder())
-		    .rolePrefix("ROLE_");
-	}*/
 	
 //	@Bean
 //	public AuthenticationManager authManager(HttpSecurity http) throws Exception {
@@ -197,12 +147,12 @@ public class SecurityConfig {
 	public SecurityFilterChain swaggerChain(HttpSecurity http) throws Exception {
 
         http
-			.securityMatcher("/dox/**")		
+			.securityMatcher("/dox/**", "/swagger-ui/*")		
 			.csrf(csrf -> csrf.disable())
 			.sessionManagement(management -> management
 					.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 			.authorizeHttpRequests(requests -> requests
-					.requestMatchers("/dox/**").hasRole("ADMIN")
+					.requestMatchers("/dox/**", "/swagger-ui/*").hasRole("ADMIN")
 					.anyRequest().authenticated())
 			.httpBasic(withDefaults());
 		return http.build();
@@ -226,35 +176,12 @@ public class SecurityConfig {
     @Order(4)
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
 
-
-        /*        UserDetails remote = User.builder()
-                                    .username("remote")
-                                            .username("remote")
-                                            .password(passwordEncoder.encode("remote"))
-                                            .roles("REMOTE")
-                                            .build();
-                        
-                        AuthenticationManagerBuilder auth = http.getSharedObject(AuthenticationManagerBuilder.class);
-                        auth.inMemoryAuthentication()
-                //			.withUser("remote")
-                            .withUser(remote)
-                            .passwordEncoder(passwordEncoder);
-                //			.password(passwordEncoder.encode("remote"))
-                //			.roles("REMOTE");		
-                        
-                        DaoAuthenticationProvider dao = new DaoAuthenticationProvider();
-                        dao.setUserDetailsService(accountDetailsService);
-                        dao.setPasswordEncoder(passwordEncoder);
-                        
-                        auth.authenticationProvider(dao);*/
-        //	    auth.build();
         http
 //			.cors(Customizer.withDefaults())
 //			.cors().configurationSource(corsConfigurationSource())
 //				.and()
 			.csrf(csrf -> csrf.disable())
 //			.authenticationManager(authManager)
-//			.sessionManagement().disable()
 			.sessionManagement(management -> management
 					.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 			.authorizeHttpRequests(requests -> requests
@@ -264,33 +191,6 @@ public class SecurityConfig {
 					.anyRequest().authenticated())
 					.addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
 					.addFilterAfter(otpFilter(), UsernamePasswordAuthenticationFilter.class);
-/*		    .csrf().csrfTokenRepository(csrfTokenRepository)
-		    .sessionAuthenticationStrategy(new CsrfAuthenticationStrategy(csrfTokenRepository))
-		    .ignoringAntMatchers("/bills/external", "/actuator/**")*/
-//		    					 "/webjars/**", 
-//		    					 "/configuration/**", 
-//		    					 "/swagger*/**", 
-//		    					 "/**/api-docs/**")
-//		    .ignoringAntMatchers(REMOTE_LIST_URLS)
-//		        .and()
-/*			.formLogin()
-			.usernameParameter("phone")
-			.loginPage("/home")
-			.loginProcessingUrl("/auth")
-//			.successHandler((request, response, authentication) ->
-//				response.sendRedirect("/accounts/show/" + authentication.getName()))
-			.defaultSuccessUrl("/success", true)
-            .failureUrl("/login?error=true")
-				.and()*/
-/*			.logout()
-//          .logoutUrl("/logout")
-            .logoutRequestMatcher(new AntPathRequestMatcher("/logout", "POST"))
-            .invalidateHttpSession(true)
-            .clearAuthentication(true)
-            .deleteCookies("JSESSIONID")
-			.logoutSuccessUrl("/home")
-				.and()*/
-//		http.headers().frameOptions().disable();
 
         return http.build();
     }
@@ -299,29 +199,6 @@ public class SecurityConfig {
     public OTPFilter otpFilter() {
     	return new OTPFilter();
     }
-	
-//    @Override
-//    public void configure(WebSecurity web) throws Exception {
-//        web.ignoring().antMatchers("/**/swagger*/**", "/**/api-docs/**");
-//    }
-    
-//    @Configuration
-//    @Order(Ordered.HIGHEST_PRECEDENCE)
-//    public static class RemoteSecurityConfig extends WebSecurityConfigurerAdapter {
-//    	
-//    	@Override
-//        protected void configure(HttpSecurity http) throws Exception {
-//    		
-//            http
-//            	.csrf().disable()
-//                .antMatcher("/**/swagger*/**")
-//                .authorizeRequests()
-//                .anyRequest().hasRole("REMOTE")
-//        			.and()
-//                .httpBasic();
-//        }
-//    	
-//    }
 	
 /*    @Override
     public void addCorsMappings(CorsRegistry registry) {

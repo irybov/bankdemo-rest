@@ -7,9 +7,7 @@ import java.sql.Statement;
 import javax.sql.DataSource;
 
 import org.springframework.beans.BeansException;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.config.BeanPostProcessor;
-import org.springframework.boot.test.context.TestComponent;
 
 //@TestComponent
 public class SchemaInitializer implements BeanPostProcessor {

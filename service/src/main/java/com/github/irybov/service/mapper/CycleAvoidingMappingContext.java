@@ -1,7 +1,6 @@
 package com.github.irybov.service.mapper;
 
 import java.util.IdentityHashMap;
-import java.util.List;
 import java.util.Map;
 
 import org.mapstruct.BeforeMapping;

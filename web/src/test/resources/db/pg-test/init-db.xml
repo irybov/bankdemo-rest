@@ -27,9 +27,9 @@ http://www.liquibase.org/xml/ns/pro/liquibase-pro-4.9.xsd">
 		<column name="id" type="int" autoIncrement="true">
 			<constraints primaryKey="true"/>
 		</column>
-		<column name="created_at" type="timestamp">
+		<column name="created_at" type="timestamp with time zone">
 		</column>
-		<column name="updated_at" type="timestamp">
+		<column name="updated_at" type="timestamp with time zone">
 		</column>
 		<column name="is_active" type="boolean">
 			<constraints nullable="false"/>
@@ -56,9 +56,9 @@ http://www.liquibase.org/xml/ns/pro/liquibase-pro-4.9.xsd">
 		<column name="id" type="int" autoIncrement="true">
 			<constraints primaryKey="true"/>
 		</column>
-		<column name="created_at" type="timestamp">
+		<column name="created_at" type="timestamp with time zone">
 		</column>
-		<column name="updated_at" type="timestamp">
+		<column name="updated_at" type="timestamp with time zone">
 		</column>
 		<column name="is_active" type="boolean">
 			<constraints nullable="false"/>
@@ -79,7 +79,7 @@ http://www.liquibase.org/xml/ns/pro/liquibase-pro-4.9.xsd">
 		<column name="id" type="bigint" autoIncrement="true">
 			<constraints primaryKey="true"/>
 		</column>
-		<column name="created_at" type="timestamp">
+		<column name="created_at" type="timestamp with time zone">
 			<constraints nullable="false"/>
 		</column>
 		<column name="amount" type="double">
@@ -109,6 +109,10 @@ http://www.liquibase.org/xml/ns/pro/liquibase-pro-4.9.xsd">
 			<constraints nullable="false" foreignKeyName="account_id"/>
 		</column>
 	</createTable>
+    <addPrimaryKey schemaName="bankdemo"
+           tableName="roles"
+           columnNames="account_id, role"
+           constraintName="pk_roles"/>
 	
 	<sql dbms="postgresql">CREATE EXTENSION IF NOT EXISTS pgcrypto;</sql>
 

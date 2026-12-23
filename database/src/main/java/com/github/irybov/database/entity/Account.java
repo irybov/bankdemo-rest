@@ -24,7 +24,7 @@ import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
-
+import lombok.AccessLevel;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.EqualsAndHashCode.CacheStrategy;
@@ -35,7 +35,7 @@ import lombok.ToString;
 @Table(name="accounts", schema = "bankdemo",
 	uniqueConstraints={@UniqueConstraint(columnNames={"phone"})})
 @Data
-@NoArgsConstructor
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 @EqualsAndHashCode(of = "phone", cacheStrategy=CacheStrategy.LAZY)
 public class Account{
 
@@ -84,7 +84,7 @@ public class Account{
 //	@EqualsAndHashCode.Exclude
 	@ToString.Exclude
 	@ElementCollection(targetClass = Role.class, fetch=FetchType.EAGER)
-	@CollectionTable(name="roles", joinColumns = @JoinColumn(name="account_id"))
+	@CollectionTable(name="roles", schema = "bankdemo", joinColumns = @JoinColumn(name="account_id"))
 	@Enumerated(EnumType.STRING)
 	@Column(name = "role")
 	private Set<Role> roles;

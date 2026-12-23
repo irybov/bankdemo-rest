@@ -1,14 +1,16 @@
 package com.github.irybov.database.dao;
 
+import java.sql.Statement;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
+import jakarta.persistence.PersistenceContext;
 
 import org.hibernate.Hibernate;
 import org.hibernate.Session;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Repository;
 
 import com.github.irybov.database.entity.Account;
@@ -17,7 +19,7 @@ import com.github.irybov.database.entity.Role;
 @Repository
 public class AccountDAO {
 
-	@Autowired
+	@PersistenceContext
 	private EntityManager entityManager;
 
 	public void saveAccount(Account account) {
@@ -25,8 +27,8 @@ public class AccountDAO {
 	}
 	
 	public void updateAccount(Account account) {
-		if(entityManager.contains(account)) entityManager.merge(account);
-		else saveAccount(account);
+	    if (account.getId() == null) entityManager.persist(account);
+	    else entityManager.merge(account);
 	}
 	
 	public void deleteAccount(Account account) {
@@ -37,9 +39,31 @@ public class AccountDAO {
 		return entityManager.createQuery("SELECT a FROM Account a WHERE a.phone=:phone",
 				Account.class)
 				.setParameter("phone", phone)
-				.getResultStream().findFirst().orElse(null);
-//				.getSingleResult();
+//				.setMaxResults(1)
+//				.getResultStream().findFirst().orElse(null);
+				.getSingleResult();
 	}
+		
+	public Account getAccountForUpdate(int id) {
+		setLockTimeout(3000);
+	    return entityManager.find(Account.class, id, LockModeType.PESSIMISTIC_WRITE);
+	}
+	
+	private void setLockTimeout(int timeoutMs) {
+		Session session = entityManager.unwrap(Session.class);
+		session.doWork(connection -> {
+			String dbProduct = connection.getMetaData().getDatabaseProductName();
+			try (Statement stmt = connection.createStatement()) {
+				if ("PostgreSQL".equalsIgnoreCase(dbProduct)) {
+					stmt.execute("SET LOCAL lock_timeout = '" + timeoutMs + "ms'");
+				}
+				else if ("H2".equalsIgnoreCase(dbProduct)) {
+					stmt.execute("SET LOCK_TIMEOUT " + timeoutMs);
+				}
+			}
+		});
+	}
+		
 	public Account getById(int id) {
 		return entityManager.find(Account.class, id);
 	}
@@ -48,6 +72,7 @@ public class AccountDAO {
 		return entityManager.createQuery("SELECT phone FROM Account WHERE phone=:check",
 				String.class)
 				.setParameter("check", check)
+				.setMaxResults(1)
 				.getResultStream().findFirst();
 //				.getSingleResult();
 	}
@@ -64,16 +89,18 @@ public class AccountDAO {
 		return entityManager.createQuery("SELECT a FROM Account a LEFT JOIN FETCH a.bills WHERE a.phone=:phone",
 				Account.class)
 				.setParameter("phone", phone)
-				.getResultStream().findFirst().orElse(null);
-//				.getSingleResult();
+//				.setMaxResults(1)
+//				.getResultStream().findFirst().orElse(null);
+				.getSingleResult();
 	}
 	
 	public Account getWithRoles(String phone) {
 		Account account = entityManager.createQuery("SELECT a FROM Account a WHERE a.phone=:phone",
 				Account.class)
 				.setParameter("phone", phone)
-				.getResultStream().findFirst().orElse(null);
-//				.getSingleResult();
+//				.setMaxResults(1)
+//				.getResultStream().findFirst().orElse(null);
+				.getSingleResult();
 		if(account != null) Hibernate.initialize(account.getRoles());		
 		return account;
 	}
@@ -87,11 +114,12 @@ public class AccountDAO {
 				.getResultList();
 	}
 	
-	public void batchUpdate(List<Account> accounts) {
-		final int count = accounts.size();
-		entityManager.unwrap(Session.class).setJdbcBatchSize(count);
-		
-		for(int i = 0; i < count; i++) {accounts.get(i).setActive(true);}
+	public void batchUpdate(List<Account> accounts, List<Integer> ids) {
+	    if (accounts.isEmpty()) return;
+	    entityManager.createQuery("UPDATE Account a SET a.isActive = true, a.updatedAt = :updatedAt WHERE a.id IN :ids")
+	            .setParameter("updatedAt", OffsetDateTime.now())
+	            .setParameter("ids", ids)
+	            .executeUpdate();
 	}
 	
 }

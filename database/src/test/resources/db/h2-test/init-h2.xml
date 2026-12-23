@@ -20,9 +20,9 @@ http://www.liquibase.org/xml/ns/pro/liquibase-pro-4.9.xsd">
 		<column name="id" type="int" autoIncrement="true" generationType="ALWAYS">
 			<constraints primaryKey="true"/>
 		</column>
-		<column name="created_at" type="timestamp">
+		<column name="created_at" type="timestamp with time zone">
 		</column>
-		<column name="updated_at" type="timestamp">
+		<column name="updated_at" type="timestamp with time zone">
 		</column>
 		<column name="is_active" type="boolean">
 			<constraints nullable="false"/>
@@ -49,9 +49,9 @@ http://www.liquibase.org/xml/ns/pro/liquibase-pro-4.9.xsd">
 		<column name="id" type="int" autoIncrement="true" generationType="ALWAYS">
 			<constraints primaryKey="true"/>
 		</column>
-		<column name="created_at" type="timestamp">
+		<column name="created_at" type="timestamp with time zone">
 		</column>
-		<column name="updated_at" type="timestamp">
+		<column name="updated_at" type="timestamp with time zone">
 		</column>
 		<column name="is_active" type="boolean">
 			<constraints nullable="false"/>
@@ -72,7 +72,7 @@ http://www.liquibase.org/xml/ns/pro/liquibase-pro-4.9.xsd">
 		<column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
 			<constraints primaryKey="true"/>
 		</column>
-		<column name="created_at" type="timestamp">
+		<column name="created_at" type="timestamp with time zone">
 			<constraints nullable="false"/>
 		</column>
 		<column name="amount" type="double">

@@ -1,6 +1,5 @@
 package com.github.irybov.web.controller;
 
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.CoreMatchers.containsString;
 import static org.hamcrest.CoreMatchers.is;
 import static org.mockito.ArgumentMatchers.any;
@@ -10,16 +9,13 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 import java.io.BufferedWriter;
 import java.io.ByteArrayOutputStream;
@@ -32,21 +28,16 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
-import java.util.InputMismatchException;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.zip.GZIPOutputStream;
-
-import jakarta.persistence.EntityNotFoundException;
-import jakarta.persistence.PersistenceException;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-//import org.modelmapper.ModelMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -63,24 +54,20 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCrypt;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.task.DelegatingSecurityContextAsyncTaskExecutor;
 import org.springframework.security.test.context.support.WithMockUser;
-import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.github.irybov.service.dto.AccountResponse;
-import com.github.irybov.service.dto.BillResponse;
-import com.github.irybov.service.dto.OperationResponse;
 import com.github.irybov.database.entity.Account;
 import com.github.irybov.database.entity.Bill;
 import com.github.irybov.database.entity.Operation;
+import com.github.irybov.service.dto.AccountResponse;
+import com.github.irybov.service.dto.BillResponse;
+import com.github.irybov.service.dto.OperationResponse;
 import com.github.irybov.service.mapper.AccountMapper;
 import com.github.irybov.service.mapper.AccountMapperImpl;
 import com.github.irybov.service.mapper.BillMapper;
@@ -88,16 +75,17 @@ import com.github.irybov.service.mapper.BillMapperImpl;
 import com.github.irybov.service.mapper.CycleAvoidingMappingContext;
 import com.github.irybov.service.mapper.OperationMapper;
 import com.github.irybov.service.mapper.OperationMapperImpl;
-import com.github.irybov.service.security.AccountDetailsService;
 import com.github.irybov.service.service.AccountService;
 import com.github.irybov.service.service.BillService;
 import com.github.irybov.service.service.OperationService;
 import com.github.irybov.web.config.CaffeineConfig;
 import com.github.irybov.web.config.SecurityBeans;
 import com.github.irybov.web.config.SecurityConfig;
-import com.github.irybov.web.controller.AdminController;
 import com.github.irybov.web.security.JWTUtility;
 import com.opencsv.CSVWriter;
+
+import jakarta.persistence.EntityNotFoundException;
+import jakarta.persistence.PersistenceException;
 
 @WithMockUser(username = "0000000000", roles = "ADMIN")
 @WebMvcTest(AdminController.class)
@@ -130,8 +118,6 @@ class AdminControllerTest {
 	
 	private static Account entity;
 	
-//	@SpyBean
-//	private ModelMapper modelMapper;
 	@MockitoSpyBean
 	private OperationMapper mapStruct;
 	@MockitoSpyBean

@@ -1,24 +1,15 @@
 package com.github.irybov.web.controller;
 
 import java.io.BufferedInputStream;
-//import java.io.BufferedOutputStream;
 import java.io.BufferedWriter;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
-//import java.io.File;
-//import java.io.FileInputStream;
-//import java.io.FileNotFoundException;
-//import java.io.FileOutputStream;
-//import java.io.FileWriter;
 import java.io.IOException;
 import java.io.OutputStream;
-//import java.io.ObjectOutputStream;
 import java.io.OutputStreamWriter;
-//import java.io.PrintStream;
 import java.io.PrintWriter;
 import java.io.Writer;
 import java.nio.charset.StandardCharsets;
-//import java.nio.file.FileSystems;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
@@ -30,24 +21,15 @@ import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.stream.Collectors;
-//import java.util.concurrent.ExecutorService;
-//import java.util.concurrent.Executors;
 import java.util.stream.Stream;
 import java.util.zip.GZIPOutputStream;
 
-import jakarta.persistence.EntityNotFoundException;
-import jakarta.persistence.PersistenceException;
-import jakarta.servlet.http.HttpServletResponse;
-
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.cloud.openfeign.SpringQueryMap;
 import org.springframework.core.io.InputStreamResource;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
-import org.springframework.data.web.PagedModel;
 import org.springframework.data.web.SortDefault;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpHeaders;
@@ -56,12 +38,8 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
-//import org.springframework.ui.Model;
-//import org.springframework.ui.ModelMap;
-//import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
-//import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
@@ -77,13 +55,17 @@ import com.github.irybov.web.misc.PageableAPI;
 import com.github.irybov.web.misc.RestPage;
 import com.opencsv.CSVWriter;
 
-import io.swagger.v3.oas.annotations.tags.Tag;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
-import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.persistence.EntityNotFoundException;
+import jakarta.persistence.PersistenceException;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.constraints.Pattern;
 import lombok.extern.slf4j.Slf4j;
 
 @Tag(name = "Controller for admin's actions ")
@@ -104,39 +86,10 @@ public class AdminController extends BaseController {
 	private OperationService operationService;
 	
 	private final Executor executorService;
-	public AdminController(Executor executorService) {
+	public AdminController(@Qualifier("asyncExecutor") Executor executorService) {
 		this.executorService = executorService;
 	}
-/*	
-	@ApiOperation("Returns admin's working html-page")
-	@GetMapping("/accounts/search")
-	public String getAdminPage(@RequestParam(required = false) String phone, Model model) {
-		
-		AccountResponse account;
-		try {
-			account = accountService.getAccountDTO(authentication().getName());
-			model.addAttribute("account", account);
-			log.info("Admin {} has enter admin's zone", account.getPhone());
-		}
-		catch (PersistenceException exc) {
-			log.error(exc.getMessage(), exc);
-		}
-		AccountResponseDTO target = null;
-		try {
-			target = accountService.getAccountDTO(phone);
-		}
-		catch (Exception exc) {
-			if(phone != null) {
-				modelMap.addAttribute("message", "Account with number: " + phone + " not found");
-			}
-		}
-		finally {
-			modelMap.addAttribute("admin", admin);
-			modelMap.addAttribute("target", target);
-		}
-		return "account/search";
-	}
-*/	
+	
 	@Operation(description = "Returns information about client")
 	@ApiResponses(value = 
 		{@ApiResponse(responseCode = "200", content = @Content(mediaType = "text/plain")), 
@@ -144,34 +97,14 @@ public class AdminController extends BaseController {
 		 @ApiResponse(responseCode = "404", content = @Content(mediaType = "text/plain"))})
 	@Parameter(description = "Phone number should be of 10 digits", required = true, schema = @Schema(type = "integer", format = "^\\d{10}$"))
 	@GetMapping("/accounts/{phone}/search")
-//	@ResponseBody
-	public ResponseEntity<?> searchAccount(@PathVariable String phone) {
-		
-		if(phone != null) {
-			if(!phone.matches("^\\d{10}$")) {
-				log.warn("Admin {} types phone {} in a wrong format",
-								  authentication().getName(), phone);
-				String message = new String("Phone number should be of 10 digits");
-				
-				Map<String, String> map = Stream.of(new String[][] {{"report", message},})
-								.collect(Collectors.toMap(data -> data[0], data -> data[1]));
-				String json = null;
-				try {
-					json = mapper.writeValueAsString(map);
-				}
-				catch (JsonProcessingException jpe) {
-					log.error(jpe.getMessage(), jpe);
-				}
-				return new ResponseEntity<String>(json, HttpStatus.BAD_REQUEST);
-			}
-		}
+	public ResponseEntity<?> searchAccount(
+			@Parameter(description = "10-digit account phone number", example = "1234567890")
+			@Pattern(regexp = "^\\d{10}$", message = "Phone number should be of 10 digits")
+			@PathVariable String phone) {
 		
 		AccountResponse target = null;
 		try {
-//			target = accountService.getAccountDTO(phone);
 			target = accountService.getFullDTO(phone);
-//			List<BillResponseDTO> bills = accountService.getBills(target.getId());
-//			target.setBills(bills);
 			log.info("Admin {} requests data about client {}", authentication().getName(), phone);
 			return new ResponseEntity<AccountResponse>(target, HttpStatus.OK);
 		}
@@ -189,24 +122,8 @@ public class AdminController extends BaseController {
 			}
 			return new ResponseEntity<String>(json, HttpStatus.NOT_FOUND);
 		}
-/*		if(target == null) {
-			log.error("Database exception: " + phone + " not found");
-			throw new EntityNotFoundException("Database exception: " + phone + " not found");
-		}*/
-//		List<BillResponseDTO> bills = accountService.getBills(target.getId());
-//		target.setBills(bills);
-//		return target;
-//		return new ResponseEntity<>(target, HttpStatus.OK);
 	}
 
-/*	@ApiOperation("Returns clients html-page")
-	@GetMapping("/accounts/list")
-	public String getClientsPage(){
-//	public String getClients(Model model){
-//		List<AccountResponseDTO> clients = accountService.getAll();
-//		model.addAttribute("clients", clients);
-		return "account/clients";
-	}*/
 	@Operation(description = "Returns list of all clients")
 	@GetMapping(value = "/accounts", produces = MediaType.APPLICATION_OCTET_STREAM_VALUE)
 	public CompletableFuture<ResponseEntity<byte[]>> getClientsList(){
@@ -215,7 +132,7 @@ public class AdminController extends BaseController {
 			List<AccountResponse> clients = accountService.getAll();
 			if(clients == null || clients.isEmpty()) {throw new RuntimeException();}
 			byte[] bytes = null;
-			try {bytes = data_2_gzip_converter(clients);} 
+			try {bytes = dataToGzipConverter(clients);} 
 			catch (IOException exc) {}
 			return ResponseEntity.ok()
 				.header(HttpHeaders.CONTENT_ENCODING, "gzip")
@@ -226,42 +143,24 @@ public class AdminController extends BaseController {
 			return ResponseEntity.internalServerError().build();
 		});
 	}
-	private byte[] data_2_gzip_converter(List<AccountResponse> clients) throws IOException {
+	
+	private byte[] dataToGzipConverter(List<AccountResponse> clients) throws IOException {
 		
 		String json = mapper.writeValueAsString(clients);
-//		try {json = mapper.writeValueAsString(clients);}
-//		catch (JsonProcessingException exc) {log.error(exc.getMessage(), exc);}
-		
 		byte[] data = json.getBytes(StandardCharsets.UTF_8);
+		
 		ByteArrayOutputStream baos = new ByteArrayOutputStream();
 		try(OutputStream gzip = new GZIPOutputStream(baos);){
 			gzip.write(data);
 			gzip.flush();
 		}
-//		catch (IOException exc) {throw new IOException();}
 		
 		byte[] bytes = baos.toByteArray();
 		try {baos.flush();}
-//		catch (IOException exc) {throw new IOException();}
 		finally {baos.close();}
-		
 		return bytes;
 	}
 	
-	/*	@PreAuthorize("hasRole('ADMIN')")
-	@GetMapping("/accounts/list/{pageNumber}")
-	@ResponseBody
-	public List<AccountResponseDTO> getClients(@PathVariable int pageNumber){
-		return accountService.getAll(pageNumber);
-	}*/
-	
-/*	@PreAuthorize("hasRole('ADMIN')")
-	@PatchMapping("/accounts/status/{phone}")
-	public String changeAccountStatus(@PathVariable String phone, ModelMap modelMap) {
-		
-		accountService.changeStatus(phone);
-		return searchAccount(phone, modelMap);
-	}*/
 	@Operation(description = "Changes client status")
 	@PatchMapping("/accounts/{id}/status")
 	@ResponseBody
@@ -272,71 +171,27 @@ public class AdminController extends BaseController {
 		return status.toString();
 	}
 	
-/*	@PreAuthorize("hasRole('ADMIN')")
-	@PatchMapping("/bills/status/{phone}")
-	public String changeBillStatus(@PathVariable String phone, @RequestParam int id,
-			ModelMap modelMap) {
-		
-		try {
-			billService.changeStatus(id);
-		} catch (Exception exc) {
-			exc.printStackTrace();
-		}
-		return searchAccount(phone, modelMap);
-	}*/	
 	@Operation(description = "Changes bill status")
 	@PatchMapping("/bills/{id}/status")
 	@ResponseBody
 	public String changeBillStatus(@PathVariable int id) {
-		
 		Boolean status = null;
 		status = billService.changeStatus(id);
 		log.info("Admin {} changes active status of bill {} to {}", authentication().getName(), id, status);
 		return status.toString();
 	}
 	
-/*	@PreAuthorize("hasRole('ADMIN')")
-	@GetMapping("/operations/list")
-	public String showOperations(@RequestParam String phone, @RequestParam int id,
-			ModelMap modelMap) {
-		
-		List<OperationResponseDTO> operations = operationService.getAll(id);
-		modelMap.addAttribute("operations", operations);
-		modelMap.addAttribute("phone", phone);
-		return searchAccount(phone, modelMap);
-	}*/	
-/*	@PreAuthorize("hasRole('ADMIN')")
-	@GetMapping("/operations/list/{id}")
-	@ResponseBody
-	public List<OperationResponseDTO> getOperations(@PathVariable int id) {
-		List<OperationResponseDTO> operations = operationService.getAll(id);
-		return operations;
-	}*/
-	
-/*	@ApiOperation("Returns bill's operations history html-page")
-	@GetMapping("/operations/list")
-	public String getOperationsPage() {
-		return "account/history";
-	}*/
 	@Operation(description = "Returns filtered pageable list of bill's operations")
 	@PageableAPI
 	@GetMapping("/operations/{id}/pageable")
 	@ResponseBody
 	public RestPage<OperationResponse> getOperationsPage(@PathVariable int id,
-//			@RequestParam Optional<String> mindate, @RequestParam Optional<String> maxdate,
-//			@RequestParam Optional<Double> minval, @RequestParam Optional<Double> maxval,
-//			@RequestParam Optional<String> action, Pageable pageable) {
 			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) Optional<LocalDate> mindate, 
 			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) Optional<LocalDate> maxdate,
 			@RequestParam(required = false) Double minval, 
 			@RequestParam(required = false) Double maxval,
 			@RequestParam(required = false) String action, 
 			@SortDefault(sort = "id", direction = Sort.Direction.DESC) @PageableDefault Pageable pageable) {
-		
-//		final String FROM = mindate.orElse("1900-01-01");
-//		final String TO = maxdate.orElse(LocalDate.now().toString());
-//		LocalDate from = LocalDate.parse(FROM.isEmpty() ? "1900-01-01" : FROM);
-//		LocalDate to = LocalDate.parse(TO.isEmpty() ? LocalDate.now().toString() : TO);
 		
 		OffsetDateTime dateFrom = null;
 		OffsetDateTime dateTo = null;
@@ -345,22 +200,15 @@ public class AdminController extends BaseController {
 		if(maxdate.isPresent()) dateTo = OffsetDateTime.of(maxdate.get(), 
 				LocalTime.MAX, ZoneOffset.UTC);
 		
-//		OperationPage page = new OperationPage();
-//		page.setPageNumber(pageable.getPageNumber());
-//		page.setPageSize(pageable.getPageSize());
-		
 		log.info("Admin {} requests list of operations with bill {}",
 									 authentication().getName(), id);
 		
-//		return operationService.getPage(id, action.orElse("_"),
 		return new RestPage<>(operationService.getPage(id, action, minval, maxval, dateFrom, dateTo, pageable));
 	}
 	
 	@Operation(description = "Exports bill's operations list to CSV file")
-//	@GetMapping("/operations/print/{id}")
 	@GetMapping(value = "/operations/{id}/print", produces = MediaType.APPLICATION_OCTET_STREAM_VALUE)
 	@ResponseBody
-//	public void export2csv(@PathVariable int id, HttpServletResponse response) throws IOException {
 	public CompletableFuture<InputStreamResource> export2csv(@PathVariable int id, HttpServletResponse response) {
 
 		CompletableFuture<List<OperationResponse>> futureOperations =
@@ -373,22 +221,10 @@ public class AdminController extends BaseController {
 					   	}
 					}, executorService);
 		
-/*		final String SLASH = FileSystems.getDefault().getSeparator();
-		final String PATH = System.getProperty("user.dir") + SLASH + "files";
-		new File(PATH).mkdir();
-		final String FILENAME = "Bill-" + id +".csv";*/
-		
-/*		try {futureBill.get();}
-		catch (InterruptedException | ExecutionException exc) {
-			futureOperations.complete(null);
-			log.error(exc.getMessage(), exc);
-	   		response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
-	   		return CompletableFuture.completedFuture(null);
-		}*/
 		return CompletableFuture.supplyAsync
 				(() -> {
 					try {
-						byte[] data = data_2_csv_converter(futureBill.join(), futureOperations.join());
+						byte[] data = dataToCsvConverter(futureBill.join(), futureOperations.join());
 						response.setStatus(HttpServletResponse.SC_CREATED);
 						log.info("Admin {} exports data about bill {} to csv", authentication().getName(), id);
 						return data;
@@ -401,28 +237,8 @@ public class AdminController extends BaseController {
 				}, executorService)
 				.thenApply(data -> new InputStreamResource(new BufferedInputStream(
 						new ByteArrayInputStream(data))));
-		
-/*        try (CSVWriter writer = new CSVWriter(new BufferedWriter(new FileWriter
-        		(new File(PATH, FILENAME))))) {
-            writer.writeAll(data);
-        }
-        catch (IOException exc) {
-        	log.error(exc.getMessage(), exc);
-		}*/
-/*		
-        return CompletableFuture.supplyAsync(() -> 
-        					new InputStreamResource(new BufferedInputStream(
-        					new ByteArrayInputStream(futureByteArray.join()))), executorService)
-	        		.exceptionally(exc -> null);
-*/        
-//		File file = new File(PATH + SLASH + FILENAME);
-//		return new InputStreamResource(new BufferedInputStream(new FileInputStream(file)));
-/*        response.setContentType("text/csv");
-        response.setContentLength((int)file.length());
-        response.setHeader("Content-Disposition", "attachment; filename="+FILENAME+"");
-        response.getWriter().print(file);*/
 	}
-	private byte[] data_2_csv_converter(BillResponse bill, List<OperationResponse> operations) throws Exception {
+	private byte[] dataToCsvConverter(BillResponse bill, List<OperationResponse> operations) throws Exception {
 
 		AccountResponse account = bill.getOwner();
 		
@@ -438,7 +254,6 @@ public class AdminController extends BaseController {
 		
 		String[] header = {"Action", "Amount", "When", "Recipient", "Sender", "Bank"};
 		data.add(header);
-//		data.add(new String[0]);		
 		
 		for(OperationResponse operation : operations) {
 			String[] row = {operation.getAction(),
@@ -460,10 +275,6 @@ public class AdminController extends BaseController {
 			writer.flush();
 			byteArray = baos.toByteArray();
 		}
-/*		catch (IOException exc) {
-			log.error(exc.getMessage(), exc);
-		}
-		*/
 		return byteArray;		
 	}
 	

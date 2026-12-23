@@ -4,9 +4,9 @@ import java.time.OffsetDateTime;
 import java.util.List;
 
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 
 import org.hibernate.Session;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Repository;
 
 import com.github.irybov.database.entity.Login;
@@ -16,7 +16,7 @@ import com.github.irybov.database.entity.LoginSuccess;
 @Repository
 public class LoginDAO {
 	
-	@Autowired
+	@PersistenceContext
 	private EntityManager entityManager;
 	
 	public Login saveLogin(Login login) {
@@ -25,10 +25,10 @@ public class LoginDAO {
 		return entityManager.find(LoginFailure.class, id);
 	}
 
-	public List<Login> getByTime(int id, OffsetDateTime createdAt) {
+	public List<LoginFailure> getByTime(int id, OffsetDateTime createdAt) {
 		return entityManager.createQuery
-	("SELECT l FROM Login l WHERE l.account.id=:id AND l.createdAt>:createdAt AND l.event='failure'",
-						Login.class)
+	("SELECT l FROM LoginFailure l WHERE l.account.id=:id AND l.createdAt>:createdAt AND l.event='failure'",
+						LoginFailure.class)
 				.setParameter("id", id)
 				.setParameter("createdAt", createdAt)
 				.getResultList();

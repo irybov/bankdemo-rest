@@ -2,45 +2,37 @@ package com.github.irybov.web.exception;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
-import jakarta.persistence.PersistenceException;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
-import jakarta.validation.ConstraintViolation;
-import jakarta.validation.ConstraintViolationException;
-
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import org.springframework.transaction.TransactionSystemException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
-import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
-import org.springframework.web.servlet.HandlerMapping;
-import org.springframework.web.servlet.ModelAndView;
 
 import com.github.irybov.service.exception.PaymentException;
 import com.github.irybov.web.controller.AuthController;
 import com.github.irybov.web.controller.BankController;
 
+import jakarta.persistence.PersistenceException;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
 
-//@ControllerAdvice(basePackages = "com.github.irybov.bankdemorest.controller")
 @RestControllerAdvice(basePackageClasses = {BankController.class, AuthController.class})
 @Slf4j
 public class GlobalExceptionHandler {
 
 	@ResponseStatus(HttpStatus.BAD_REQUEST)
 	@ExceptionHandler(ConstraintViolationException.class)
-//	@ResponseBody
-//	ValidationErrorResponse onConstraintValidationException(ConstraintViolationException exc) {
 	List<String> handleConstraintValidation(ConstraintViolationException exc) {		
 				
 		List<String> errors = new ArrayList<String>();
@@ -52,7 +44,6 @@ public class GlobalExceptionHandler {
 	
 	@ResponseStatus(HttpStatus.BAD_REQUEST)
 	@ExceptionHandler(MethodArgumentNotValidException.class)
-//	@ResponseBody
 	List<String> handleMethodArgumentNotValid(MethodArgumentNotValidException exc) {		
 				
 	    List<String> errors = new ArrayList<String>();
@@ -64,7 +55,6 @@ public class GlobalExceptionHandler {
 	
 	@ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
 	@ExceptionHandler(value = {PaymentException.class, PersistenceException.class})
-//	@ResponseBody
 	String handleRuntimeException(RuntimeException exc) {
 		log.warn(exc.getMessage(), exc);
 		return exc.getMessage();
@@ -72,7 +62,6 @@ public class GlobalExceptionHandler {
 	
 	@ResponseStatus(HttpStatus.UNAUTHORIZED)
 	@ExceptionHandler(value = {BadCredentialsException.class, DisabledException.class})
-//	@ResponseBody
 	String handleAuthenticationException(AuthenticationException exc) {
 		log.warn(exc.getMessage(), exc);
 		return exc.getMessage();
@@ -80,10 +69,42 @@ public class GlobalExceptionHandler {
 	
 	@ResponseStatus(HttpStatus.NOT_FOUND)
 	@ExceptionHandler(UsernameNotFoundException.class)
-//	@ResponseBody
 	String handleUsernameNotFoundException(UsernameNotFoundException exc) {
 		log.warn(exc.getMessage(), exc);
 		return exc.getMessage();
 	}
 	
+    @ExceptionHandler({PessimisticLockingFailureException.class, TransactionSystemException.class})
+    @ResponseBody
+    public ResponseEntity<String> handleLockException(RuntimeException ex) {
+        if (isLockTimeoutOrConcurrencyError(ex)) {
+            return ResponseEntity
+                    .status(HttpStatus.CONFLICT)
+                    .header("Retry-After", "1")
+                    .body("Resource is currently locked by another operation. Please retry.");
+        }
+        throw ex;
+    }
+
+    private boolean isLockTimeoutOrConcurrencyError(Throwable ex) {
+        if (ex instanceof PessimisticLockingFailureException) {
+            return true;
+        }
+        Throwable current = ex;
+        while (current != null) {
+            String msg = current.getMessage();
+            if (msg != null && (msg.contains("Concurrent update in table")
+                    || msg.contains("is locked by tx")
+                    || msg.contains("Unable to rollback against JDBC Connection"))) {
+                return true;
+            }
+            for (Throwable suppressed : current.getSuppressed()) {
+                if (isLockTimeoutOrConcurrencyError(suppressed)) {
+                    return true;
+                }
+            }
+            current = current.getCause();
+        }
+        return false;
+    }
 }

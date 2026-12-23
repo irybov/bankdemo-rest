@@ -1,20 +1,16 @@
 package com.github.irybov.web;
 
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
-import static org.hamcrest.CoreMatchers.any;
 import static org.hamcrest.CoreMatchers.containsString;
 import static org.hamcrest.CoreMatchers.equalTo;
 import static org.hamcrest.CoreMatchers.hasItem;
 import static org.hamcrest.CoreMatchers.is;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestBuilders.formLogin;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
-import static org.springframework.security.test.web.servlet.response.SecurityMockMvcResultMatchers.authenticated;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -22,10 +18,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
-import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.forwardedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
@@ -34,16 +27,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
-import java.net.URI;
-import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.InputMismatchException;
 import java.util.List;
 import java.util.Map;
-
-import jakarta.mail.internet.MimeMessage;
-import wiremock.org.eclipse.jetty.http.HttpStatus;
 
 import javax.sql.DataSource;
 
@@ -70,8 +57,6 @@ import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.context.ApplicationContext;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.core.io.ClassPathResource;
-import org.springframework.data.domain.Page;
-import org.springframework.data.web.PagedModel;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -84,18 +69,12 @@ import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.InsufficientAuthenticationException;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
-import org.springframework.security.crypto.bcrypt.BCrypt;
 import org.springframework.security.test.context.support.WithAnonymousUser;
 import org.springframework.security.test.context.support.WithMockUser;
-import org.springframework.security.test.context.support.WithUserDetails;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-import org.springframework.test.context.TestPropertySource;
-import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -103,28 +82,23 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.ConcurrentReferenceHashMap;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.RequestMethod;
-import org.springframework.web.client.RestTemplate;
-import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyEmitter;
 import org.springframework.web.util.UriComponentsBuilder;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.dataformat.xml.XmlMapper;
 import com.github.benmanes.caffeine.cache.Cache;
+import com.github.irybov.service.domain.ActiveImpl;
+import com.github.irybov.service.domain.ImplMode;
 import com.github.irybov.service.dto.AccountRequest;
-import com.github.irybov.service.dto.AccountResponse;
 import com.github.irybov.service.dto.BillRequest;
 import com.github.irybov.service.dto.LoginRequest;
 import com.github.irybov.service.dto.OperationRequest;
 import com.github.irybov.service.dto.OperationResponse;
 import com.github.irybov.service.dto.PasswordRequest;
-import com.github.irybov.database.dao.AccountDAO;
-import com.github.irybov.database.entity.Account;
 import com.github.irybov.service.exception.RegistrationException;
-import com.github.irybov.database.jpa.AccountJPA;
 import com.github.irybov.service.security.AccountDetails;
 import com.github.irybov.service.security.AccountDetailsService;
 import com.github.irybov.service.security.UnlockService;
@@ -145,6 +119,9 @@ import com.icegreen.greenmail.configuration.GreenMailConfiguration;
 import com.icegreen.greenmail.junit5.GreenMailExtension;
 import com.icegreen.greenmail.util.GreenMailUtil;
 import com.icegreen.greenmail.util.ServerSetupTest;
+
+import jakarta.mail.internet.MimeMessage;
+import wiremock.org.eclipse.jetty.http.HttpStatus;
 
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 @AutoConfigureMockMvc
@@ -227,34 +204,38 @@ public class BankDemoBootApplicationIT {
 	}	
 	
 	
-//	@WithMockUser(username = "3333333333", roles = {"ADMIN", "CLIENT"})
     @Nested
     class SwaggerAccessIT{
     	
 		private static final String ADMIN_PHONE = "3333333333";
 		private static final String CLIENT_PHONE = "1111111111";
     	
-		@Disabled
 		@Test
 		void swagger_allowed() throws Exception {
-	        mockMVC.perform(get("/dox/swagger-ui.html").with(httpBasic(ADMIN_PHONE, "gingerchick")))
-//	    		.andExpect(status().isOk());
-	    		.andExpect(status().is3xxRedirection())
-				.andExpect(redirectedUrl("/dox/swagger-ui/index.html"));
+		    mockMVC.perform(get("/dox").with(httpBasic(ADMIN_PHONE, "gingerchick")))
+	            .andExpect(status().is3xxRedirection())
+	            .andExpect(redirectedUrl("/swagger-ui/index.html"));
+
+		    mockMVC.perform(get("/dox/swagger-ui/index.html").with(httpBasic(ADMIN_PHONE, "gingerchick")))
+		        .andExpect(status().isOk())
+		        .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_HTML));
 		}
 		
-//		@WithMockUser(username = "1111111111", roles = "CLIENT")
 		@Test
 		void swagger_denied() throws Exception {
-	        mockMVC.perform(get("/dox/swagger-ui.html").with(httpBasic(CLIENT_PHONE, "supervixen")))
+	        mockMVC.perform(get("/dox").with(httpBasic(CLIENT_PHONE, "supervixen")))
+				.andExpect(status().isForbidden());
+			
+	        mockMVC.perform(get("/dox/swagger-ui/index.html").with(httpBasic(CLIENT_PHONE, "supervixen")))
 				.andExpect(status().isForbidden());
 		}
 
 	    @Disabled
 	    @Test
 	    void can_get_swagger_html() throws Exception {
-	        mockMVC.perform(get("/dox/swagger-ui.html"))
-	        	.andExpect(status().isOk());
+	        mockMVC.perform(get("/dox/swagger-ui/index.html"))
+	        	.andExpect(status().isOk())
+	        	.andExpect(content().contentType(MediaType.TEXT_HTML));
 	    }
 		
 	    @Test
@@ -273,7 +254,6 @@ public class BankDemoBootApplicationIT {
 	    @Disabled
 	    @Test
 	    void can_get_swagger_config() throws Exception {
-
 	        mockMVC.perform(get("/dox/v3/api-docs/swagger-config"))
 				.andExpect(status().isOk())
 				.andExpect(content().contentType(MediaType.APPLICATION_JSON));		
@@ -1541,6 +1521,12 @@ public class BankDemoBootApplicationIT {
 	    @Autowired
 		private Cache<String, LoginRequest> cache;
 	    
+		@Autowired
+		private ActiveImpl activeImpl;
+
+		@Value("${bean.service-impl}")
+		private ImplMode initialImpl;
+	    
 		@RegisterExtension
 		GreenMailExtension greenMail = new GreenMailExtension(ServerSetupTest.SMTP)
 		        .withConfiguration(GreenMailConfiguration.aConfig().withUser("irybov", "bankdemo"))
@@ -1552,7 +1538,6 @@ public class BankDemoBootApplicationIT {
 			
 			cache.invalidateAll();
 			
-//			hashPassword(loginRequest.getPhone(), loginRequest.getPassword());
 			mockMVC.perform(post("/login")
 					.contentType(MediaType.APPLICATION_JSON)
 					.content(mapper.writeValueAsString(loginRequest)))
@@ -1574,38 +1559,17 @@ public class BankDemoBootApplicationIT {
 		
 		@Test
 		void can_change_implementation() throws Exception {
-			
-			String token = generateJWT(new LoginRequest(PHONE, "superadmin"));
-
-			AccountDetailsService details = (AccountDetailsService) context.getBean("accountDetailsService");
-			LoginListener listener = (LoginListener) context.getBean("loginListener");
-			UnlockService unlock = (UnlockService) context.getBean("unlockService");
-			
-			String impl = "DAO";			
-			mockMVC.perform(put("/control").header(
-					HttpHeaders.AUTHORIZATION, "Bearer " + token).param("impl", impl))
+			mockMVC.perform(put("/control").with(csrf()).param("impl", "DAO"))
+			.andExpect(status().isOk())
+			.andExpect(content()
+				.string(containsString("Services implementation has been switched to DAO")));
+			assertThat(activeImpl.get()).isEqualTo(ImplMode.DAO);
+	
+			mockMVC.perform(put("/control").with(csrf()).param("impl", "JPA"))
 				.andExpect(status().isOk())
 				.andExpect(content()
-					.string(containsString("Services impementation has been switched to " + impl)));			
-			assertThat(context.getBean("accountServiceAlias")).isInstanceOf(AccountServiceDAO.class);
-			assertThat(context.getBean("billServiceAlias")).isInstanceOf(BillServiceDAO.class);
-			assertThat(context.getBean("operationServiceAlias")).isInstanceOf(OperationServiceDAO.class);
-			assertThat(details.getImpl()).isEqualTo("DAO");
-			assertThat(listener.getImpl()).isEqualTo("DAO");
-			assertThat(unlock.getImpl()).isEqualTo("DAO");
-			
-			impl = "JPA";
-			mockMVC.perform(put("/control").header(
-					HttpHeaders.AUTHORIZATION, "Bearer " + token).param("impl", impl))
-				.andExpect(status().isOk())
-				.andExpect(content()
-					.string(containsString("Services impementation has been switched to " + impl)));
-			assertThat(context.getBean("accountServiceAlias")).isInstanceOf(AccountServiceJPA.class);
-			assertThat(context.getBean("billServiceAlias")).isInstanceOf(BillServiceJPA.class);
-			assertThat(context.getBean("operationServiceAlias")).isInstanceOf(OperationServiceJPA.class);
-			assertThat(details.getImpl()).isEqualTo("JPA");
-			assertThat(listener.getImpl()).isEqualTo("JPA");
-			assertThat(unlock.getImpl()).isEqualTo("JPA");
+					.string(containsString("Services implementation has been switched to JPA")));
+			assertThat(activeImpl.get()).isEqualTo(ImplMode.JPA);
 		}
 				
 		@Test

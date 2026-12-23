@@ -1,7 +1,8 @@
 package com.github.irybov.service.mapper;
 
 import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -17,8 +18,6 @@ import com.github.irybov.database.entity.Account;
 import com.github.irybov.database.entity.Bill;
 import com.github.irybov.service.dto.AccountResponse;
 import com.github.irybov.service.dto.BillResponse;
-import com.github.irybov.service.mapper.BillMapper;
-import com.github.irybov.service.mapper.CycleAvoidingMappingContext;
 
 @ExtendWith(SpringExtension.class)
 @ContextConfiguration(classes = {BillMapperImpl.class, AccountMapperImpl.class})

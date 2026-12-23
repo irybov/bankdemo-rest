@@ -17,12 +17,12 @@ import lombok.NoArgsConstructor;
 public class PasswordRequest {
 
 	@JsonProperty("oldPassword")
-	@NotBlank(message = "Old password must not be blank")
+	@NotBlank
 	@Size(min=10, max=60, message = "Old password should be 10-60 symbols length")
 	private String oldPassword;
 	
 	@JsonProperty("newPassword")
-	@NotBlank(message = "New password must not be blank")
+	@NotBlank
 	@Size(min=10, max=60, message = "New password should be 10-60 symbols length")
 	private String newPassword;
 	

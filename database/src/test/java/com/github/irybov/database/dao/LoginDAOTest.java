@@ -1,94 +1,80 @@
 package com.github.irybov.database.dao;
 
-import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.LocalDate;
+import java.time.Month;
 import java.time.OffsetDateTime;
-import java.util.ArrayList;
 import java.util.List;
 
-import jakarta.persistence.EntityManager;
-import jakarta.persistence.PersistenceContext;
-
-import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestInstance;
-import org.mockito.InjectMocks;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ContextConfiguration;
-import org.springframework.test.util.ReflectionTestUtils;
-import org.springframework.transaction.support.TransactionTemplate;
 
 import com.github.irybov.database.PostgreSQLContainerInitializer;
 import com.github.irybov.database.config.ModuleConfig;
-import com.github.irybov.database.dao.LoginDAO;
 import com.github.irybov.database.entity.Account;
-import com.github.irybov.database.entity.Login;
 import com.github.irybov.database.entity.LoginFailure;
 import com.github.irybov.database.entity.LoginSuccess;
-import com.github.irybov.database.entity.LoginFailure.LoginFailureBuilder;
-import com.github.irybov.database.entity.LoginSuccess.LoginSuccessBuilder;
 
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @DataJpaTest
+@Import(LoginDAO.class)
 @ContextConfiguration(classes = ModuleConfig.class, initializers = PostgreSQLContainerInitializer.class)
 class LoginDAOTest {
-	
-	@PersistenceContext
-	private EntityManager entityManager;
-	@InjectMocks
+
+	@Autowired
+	private TestEntityManager entityManager;
+
+	@Autowired
 	private LoginDAO loginDAO;
-    private LoginSuccessBuilder<?, ?> success;
-    private LoginFailureBuilder<?, ?> failure;
-    private List<Login> logins;
+
 	private Account account;
-    @Autowired
-    private TransactionTemplate template;
-	
-	@BeforeAll
-	void prepare() {
-		ReflectionTestUtils.setField(loginDAO, "entityManager", entityManager);
-		
-		account = new Account
-				("Kylie", "Bunbury", "4444444444", "bunbury@greenmail.io", LocalDate.of(1989, 01, 30), "blackmamba", true);
-		template.executeWithoutResult(status ->  {entityManager.persist(account);});	
-		
-		logins = new ArrayList<>();
-		success = LoginSuccess.builder();
-		Login successful = success
-								.account(account)
-								.sourceIp("XYZ")
-								.createdAt(OffsetDateTime.now())
-								.build();
-		logins.add(successful);
-		failure = LoginFailure.builder();
-		for(int i = 0; i < 3; i++) {
-			Login fail = failure
-							.account(account)
-							.sourceIp("XYZ")
-							.createdAt(OffsetDateTime.now())
-							.build();
-			logins.add(fail);
-		}
-		template.executeWithoutResult(status ->  {logins.forEach(loginDAO::saveLogin);});
+
+	@BeforeEach
+	void setUp() {
+		account = new Account("Kylie", "Bunbury", "4444444444", "bunbury@greenmail.io",
+				LocalDate.of(1989, Month.JANUARY, 30), "blackmamba", true);
+		entityManager.persist(account);
+		flushAndClear();
 	}
 
 	@Test
-	void can_retrieve_login_fails() {
-		assertThat(loginDAO.getByTime
-				(account.getId(), OffsetDateTime.now().minusHours(1L)).size() == 3);
+	void getByTime_returnsOnlyRecentFailuresForAccount() {
+		OffsetDateTime now = OffsetDateTime.now();
+
+		loginDAO.saveLogin(LoginSuccess.builder()
+				.account(account)
+				.sourceIp("127.0.0.1")
+				.createdAt(now)
+				.build());
+
+		loginDAO.saveLogin(LoginFailure.builder()
+				.account(account)
+				.sourceIp("127.0.0.1")
+				.createdAt(now.minusHours(2L))
+				.build());
+
+		for (int i = 0; i < 3; i++) {
+			loginDAO.saveLogin(LoginFailure.builder()
+					.account(account)
+					.sourceIp("127.0.0.1")
+					.createdAt(now.minusMinutes(10L))
+					.build());
+		}
+		flushAndClear();
+
+		List<LoginFailure> recent = loginDAO.getByTime(account.getId(), now.minusHours(1L));
+		assertThat(recent).hasSize(3);
 	}
 
-    @AfterAll
-    void clear() {
-    	account = null;
-    	logins = null;
-    	success = null;
-    	failure = null;
-    }
-	
+	private void flushAndClear() {
+		entityManager.flush();
+		entityManager.clear();
+	}
 }
