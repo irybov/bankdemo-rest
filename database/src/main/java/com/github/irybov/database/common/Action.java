@@ -1,3 +1,3 @@
-package com.github.irybov.web.misc;
+package com.github.irybov.database.common;
 
 public enum Action {DEPOSIT, EXTERNAL, TRANSFER, WITHDRAW}

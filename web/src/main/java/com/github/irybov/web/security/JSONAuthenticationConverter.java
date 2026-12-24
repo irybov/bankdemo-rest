@@ -43,15 +43,12 @@ public class JSONAuthenticationConverter implements AuthenticationConverter {
 			catch(JsonProcessingException exc) {
 				throw new RuntimeException("Invalid authentication json");
 			}
-			
 			return UsernamePasswordAuthenticationToken.unauthenticated
 					(loginRequest.getPhone(), loginRequest.getPassword());
 		}
-		
 		return null;
 	}
-	private LoginRequest jsonToDTO(@Valid @RequestBody LoginRequest loginRequest) {
-		return loginRequest;		
-	}
+	
+	private LoginRequest jsonToDTO(@Valid @RequestBody LoginRequest loginRequest) {return loginRequest;}
 	
 }

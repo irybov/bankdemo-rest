@@ -22,6 +22,7 @@ import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.jdbc.Sql;
 
 import com.github.irybov.database.PostgreSQLContainerInitializer;
+import com.github.irybov.database.common.Action;
 import com.github.irybov.database.common.QPredicate;
 import com.github.irybov.database.config.ModuleConfig;
 import com.github.irybov.database.entity.Operation;
@@ -56,8 +57,7 @@ class OperationJPATest {
 			OffsetDateTime mindate, OffsetDateTime maxdate, int quantity) {
 		
 		OperationPage page = new OperationPage();
-		Pageable pageable = PageRequest.of(page.getPageNumber(), page.getPageSize(),
-				page.getSortDirection(), page.getSortBy());
+		Pageable pageable = PageRequest.of(page.getPageNumber(), page.getPageSize(), page.getSortDirection(), page.getSortBy());
 		
 		Predicate or = QPredicate.builder()
 				.add(id, QOperation.operation.sender::eq)
@@ -72,8 +72,7 @@ class OperationJPATest {
 				.buildAnd();
 		Predicate where = ExpressionUtils.allOf(or, and);
 		
-		Page<Operation> resultPage = operationJPA.findAll
-				(where, pageable);
+		Page<Operation> resultPage = operationJPA.findAll(where, pageable);
 		
 		assertThat(resultPage.getContent().size()).isEqualTo(quantity);
 	}
@@ -99,7 +98,7 @@ class OperationJPATest {
 		Operation.OperationBuilder builder = Operation.builder();
 		Operation operation = builder
 			.amount(0.00)
-			.action("external")
+			.action(Action.EXTERNAL.name().toLowerCase())
 			.currency("SEA")
 			.createdAt(OffsetDateTime.now())
 			.bank("Demo")

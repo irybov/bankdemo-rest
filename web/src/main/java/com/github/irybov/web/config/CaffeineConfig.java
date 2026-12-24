@@ -9,13 +9,14 @@ import org.springframework.context.annotation.Configuration;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.github.irybov.service.dto.AccountRequest;
+import com.github.irybov.service.dto.LoginRequest;
 
 @EnableCaching
 @Configuration
 public class CaffeineConfig {
 	
 	@Bean
-	public Cache<String, String> otpCache() {
+	public Cache<String, LoginRequest> otpCache() {
 		return Caffeine.newBuilder().expireAfterWrite(1, TimeUnit.MINUTES).build();
 	}
 	

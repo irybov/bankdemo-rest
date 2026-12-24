@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.util.regex.Pattern;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -34,7 +35,9 @@ public class OTPFilter extends OncePerRequestFilter {
 	private AuthenticationManager authenticationManager;
 	private final AuthenticationEntryPoint authenticationEntryPoint = new OTPAuthenticationEntryPoint();
 	private final RequestMatcher allowedPath = PathPatternRequestMatcher.withDefaults().matcher("/token");
+	
 	@Autowired
+	@Qualifier("otpCache")
 	private Cache<String, LoginRequest> cache;
 
 	@Override
@@ -63,7 +66,8 @@ public class OTPFilter extends OncePerRequestFilter {
 //			    response.getOutputStream().print("No code provided with header");
 //			    response.flushBuffer();
 				return;
-			}			
+			}
+			
 			Pattern pattern = Pattern.compile("^\\d{4}$");
 			if(!pattern.matcher(code).matches()) {
 				this.authenticationEntryPoint.commence(request, response, 
@@ -87,8 +91,7 @@ public class OTPFilter extends OncePerRequestFilter {
 			}
 			try {
 				Authentication authentication = this.authenticationManager.authenticate(
-						new UsernamePasswordAuthenticationToken
-						(loginRequest.getPhone(), loginRequest.getPassword()));				
+						new UsernamePasswordAuthenticationToken(loginRequest.getPhone(), loginRequest.getPassword()));				
 				SecurityContextHolder.getContext().setAuthentication(authentication);
 //				cache.invalidate(code);
 				filterChain.doFilter(request, response);

@@ -61,6 +61,7 @@ import com.github.irybov.service.security.AccountDetails;
 import com.github.irybov.service.security.AccountDetailsService;
 import com.github.irybov.service.security.EmailService;
 import com.github.irybov.service.service.AccountService;
+import com.github.irybov.web.config.CaffeineConfig;
 import com.github.irybov.web.config.SecurityBeans;
 import com.github.irybov.web.config.SecurityConfig;
 import com.github.irybov.web.security.JWTUtility;
@@ -69,7 +70,7 @@ import jakarta.mail.MessagingException;
 import net.bytebuddy.utility.RandomString;
 
 @WebMvcTest(AuthController.class)
-@Import(value = {SecurityConfig.class, SecurityBeans.class, JWTUtility.class})
+@Import(value = {SecurityConfig.class, SecurityBeans.class, JWTUtility.class, CaffeineConfig.class})
 @TestPropertySource(locations = "classpath:jwt.properties")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class AuthControllerTest {
@@ -129,60 +130,6 @@ class AuthControllerTest {
 		return accountRequest;
 	}
 	
-/*	@Test
-	void correct_user_creds() throws Exception {
-
-		final String hashedPW = BCrypt.hashpw("superadmin", BCrypt.gensalt(4));
-		
-		when(accountDetailsService.loadUserByUsername(anyString()))
-			.thenReturn(new AccountDetails(new Account
-			("Admin", "Adminov", "0000000000", LocalDate.of(2001, 01, 01), hashedPW, true)));
-
-		mockMVC.perform(formLogin("/auth").user("phone", "0000000000").password("superadmin"))
-			.andExpect(authenticated())
-			.andExpect(status().is3xxRedirection())
-			.andExpect(redirectedUrl("/success"));
-		
-	    verify(accountDetailsService).loadUserByUsername(anyString());
-	}*/
-	
-/*	@Test
-	void wrong_user_creds() throws Exception {
-		
-		when(accountDetailsService.loadUserByUsername(anyString()))
-			.thenThrow(new UsernameNotFoundException("User 9999999999 not found"));
-		
-		mockMVC.perform(formLogin("/auth").user("phone", "9999999999").password("localadmin"))
-			.andExpect(status().is3xxRedirection())
-			.andExpect(redirectedUrl("/login?error=true"));
-		
-	    verify(accountDetailsService, times(3)).loadUserByUsername(anyString());
-	}*/
-	
-/*	@WithMockUser(username = "9999999999")
-	@Test
-	void entity_not_found() throws Exception {
-		
-		String phone = authentication().getName();
-		when(accountService.getAccountDTO(anyString())).thenThrow(new PersistenceException
-							("Account with phone " + phone + " not found"));
-		
-		assertThat(phone).isEqualTo("9999999999");
-		
-		mockMVC.perform(get("/success"))
-			.andExpect(authenticated())
-			.andExpect(status().is3xxRedirection())
-			.andExpect(redirectedUrl("/home"));
-	    
-	    verify(accountService).getAccountDTO(anyString());
-	}*/
-	
-/*	@Test
-	void unauthorized_denied() throws Exception {
-//		mockMVC.perform(get("/success")).andExpect(status().isUnauthorized());
-		mockMVC.perform(post("/confirm")).andExpect(status().isForbidden());
-	}*/
-	
 	@Test
 	void accepted_registration() throws Exception {
 		
@@ -195,10 +142,6 @@ class AuthControllerTest {
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(mapper.writeValueAsString(accountRequest)))
 			.andExpect(status().isOk())
-/*	        .andExpect(model().size(2))
-	        .andExpect(model().attributeExists("account"))
-	        .andExpect(model().attribute("success", "Your account has been created"))
-			.andExpect(view().name("auth/login"));*/
 			.andExpect(content().string("Check your email"));
 		
 		verify(emailService).sendActivationLink(accountRequest.getEmail());
@@ -219,10 +162,6 @@ class AuthControllerTest {
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(mapper.writeValueAsString(accountRequest)))
 			.andExpect(status().isBadRequest())
-/*	        .andExpect(model().size(1))
-	        .andExpect(model().attributeExists("account"))
-	        .andExpect(model().hasErrors())
-			.andExpect(view().name("auth/register"));*/
 			.andExpect(jsonPath("$", hasItem("Please select your date of birth")))
 			.andExpect(jsonPath("$.length()", equalTo(8)))
 			.andExpect(jsonPath("$").isArray());
@@ -232,10 +171,6 @@ class AuthControllerTest {
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(mapper.writeValueAsString(accountRequest)))
 			.andExpect(status().isBadRequest())
-/*	        .andExpect(model().size(1))
-	        .andExpect(model().attributeExists("account"))
-	        .andExpect(model().hasErrors())
-			.andExpect(view().name("auth/register"));*/
 			.andExpect(jsonPath("$", hasItem("Birthday can't be future time")))
 			.andExpect(jsonPath("$.length()", equalTo(8)))
 			.andExpect(jsonPath("$").isArray());
@@ -245,10 +180,6 @@ class AuthControllerTest {
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(mapper.writeValueAsString(accountRequest)))
 			.andExpect(status().isBadRequest())
-/*	        .andExpect(model().size(1))
-	        .andExpect(model().attributeExists("account"))
-	        .andExpect(model().hasErrors())
-			.andExpect(view().name("auth/register"));*/
 			.andExpect(jsonPath("$.length()", equalTo(7)))
 			.andExpect(jsonPath("$").isArray());
 		

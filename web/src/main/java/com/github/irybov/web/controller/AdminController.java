@@ -195,13 +195,10 @@ public class AdminController extends BaseController {
 		
 		OffsetDateTime dateFrom = null;
 		OffsetDateTime dateTo = null;
-		if(mindate.isPresent()) dateFrom = OffsetDateTime.of(mindate.get(), 
-				LocalTime.MIN, ZoneOffset.UTC);
-		if(maxdate.isPresent()) dateTo = OffsetDateTime.of(maxdate.get(), 
-				LocalTime.MAX, ZoneOffset.UTC);
+		if(mindate.isPresent()) dateFrom = OffsetDateTime.of(mindate.get(), LocalTime.MIN, ZoneOffset.UTC);
+		if(maxdate.isPresent()) dateTo = OffsetDateTime.of(maxdate.get(), LocalTime.MAX, ZoneOffset.UTC);
 		
-		log.info("Admin {} requests list of operations with bill {}",
-									 authentication().getName(), id);
+		log.info("Admin {} requests list of operations with bill {}", authentication().getName(), id);
 		
 		return new RestPage<>(operationService.getPage(id, action, minval, maxval, dateFrom, dateTo, pageable));
 	}

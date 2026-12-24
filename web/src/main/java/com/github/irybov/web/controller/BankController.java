@@ -36,6 +36,7 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.github.irybov.database.common.Action;
 import com.github.irybov.service.dto.AccountResponse;
 import com.github.irybov.service.dto.BillRequest;
 import com.github.irybov.service.dto.BillResponse;
@@ -46,7 +47,6 @@ import com.github.irybov.service.service.AccountService;
 import com.github.irybov.service.service.BillService;
 import com.github.irybov.service.service.OperationService;
 import com.github.irybov.web.exception.PrivacyException;
-import com.github.irybov.web.misc.Action;
 import com.github.irybov.web.misc.EmitterPayload;
 import com.github.irybov.web.misc.SseNotificationRegistry;
 
@@ -100,7 +100,7 @@ public class BankController extends BaseController {
 		final String SLASH = FileSystems.getDefault().getSeparator();
 		final String PATH = System.getProperty("user.dir") + SLASH + "files";
 		File dir = new File(PATH);
-		if(!dir.exists()) {new File(PATH).mkdir();}		
+		if(!dir.exists()) new File(PATH).mkdir();		
 		File file = new File(PATH + SLASH + "currencies.txt");
 		
 		try(Scanner scanner = new Scanner(new FileReader(file))) {
@@ -218,12 +218,6 @@ public class BankController extends BaseController {
 				}
 				catch (EntityNotFoundException exc) {
 					log.error(exc.getMessage(), exc);
-/*					modelMap.addAttribute("id", id);
-					modelMap.addAttribute("action", params.get("action"));
-					modelMap.addAttribute("balance", params.get("balance"));
-					modelMap.addAttribute("message", exc.getMessage());*/
-//					response.setStatus(HttpServletResponse.SC_NOT_FOUND);
-//					return "bill/transfer";
 					return new ResponseEntity<String>(exc.getMessage(), HttpStatus.NOT_FOUND);
 				}
 			}
@@ -233,62 +227,30 @@ public class BankController extends BaseController {
 		final String currency = billService.getBillDTO(id).getCurrency();
 		final Action action = Action.valueOf(params.get("action").toUpperCase());
 		com.github.irybov.database.entity.Operation operation;
+		
 		switch(action) {		
 		case DEPOSIT -> {
-//			try {
-				operation = operationService.deposit
-				(Double.valueOf(params.get("amount")), params.get("action"), currency, id, "Demo");
-				billService.deposit(operation);
-				log.info("{} has been added to bill {}", params.get("amount"), id);}
-//			}
-//			catch (PaymentException exc) {
-/*				log.warn(exc.getMessage(), exc);
-				modelMap.addAttribute("id", id);
-				modelMap.addAttribute("action", params.get("action"));
-				modelMap.addAttribute("balance", params.get("balance"));
-				modelMap.addAttribute("message", exc.getMessage());
-				response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
-				return "bill/payment";*/
-//			}
+			operation = operationService.deposit
+			(Double.valueOf(params.get("amount")), params.get("action"), currency, id, "Demo");
+			billService.deposit(operation);
+			log.info("{} has been added to bill {}", params.get("amount"), id);}
 			
 		case WITHDRAW -> {
-//			try {
-				operation = operationService.withdraw
-				(Double.valueOf(params.get("amount")), params.get("action"), currency, id, "Demo");
-				billService.withdraw(operation);
-				log.info("{} has been taken from bill {}", params.get("amount"), id);}
-//			}
-//			catch (PaymentException exc) {
-/*				log.warn(exc.getMessage(), exc);
-				modelMap.addAttribute("id", id);
-				modelMap.addAttribute("action", params.get("action"));
-				modelMap.addAttribute("balance", params.get("balance"));
-				modelMap.addAttribute("message", exc.getMessage());
-				response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
-				return "bill/payment";*/
-//			}
+			operation = operationService.withdraw
+			(Double.valueOf(params.get("amount")), params.get("action"), currency, id, "Demo");
+			billService.withdraw(operation);
+			log.info("{} has been taken from bill {}", params.get("amount"), id);}
 			
 		case TRANSFER -> {
-//			try {
-				operation = operationService.transfer
-				(Double.valueOf(params.get("amount")), params.get("action"), currency, id, target, 
-						"Demo");
-				billService.transfer(operation);
-				log.info("{} has been sent from {} to bill ", params.get("amount"), id, target);
+			operation = operationService.transfer
+			(Double.valueOf(params.get("amount")), params.get("action"), currency, id, target, 
+					"Demo");
+			billService.transfer(operation);
+			log.info("{} has been sent from {} to bill ", params.get("amount"), id, target);
 
-				executorService.execute(() -> {
-					activateEmitter(operation.getRecipient(), operation.getAmount());
-				});}
-//			}
-//			catch (PaymentException exc) {
-/*				log.warn(exc.getMessage(), exc);
-				modelMap.addAttribute("id", id);
-				modelMap.addAttribute("action", params.get("action"));
-				modelMap.addAttribute("balance", params.get("balance"));
-				modelMap.addAttribute("message", exc.getMessage());
-				response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
-				return "bill/transfer";*/
-//			}
+			executorService.execute(() -> {
+				activateEmitter(operation.getRecipient(), operation.getAmount());
+			});}
 			
 		case EXTERNAL -> {
 			OperationRequest request = new OperationRequest(id, target, currency, 
@@ -302,7 +264,6 @@ public class BankController extends BaseController {
 			}
 			
 			try {
-//				RestTemplate restTemplate = new RestTemplate();
 				ResponseEntity<String> result = restClient
 				.post() 
 				.uri("/verify") 
@@ -311,59 +272,24 @@ public class BankController extends BaseController {
 				.toEntity(String.class);
 				
 				if(result.getStatusCode().value() == 200) {
-//					try {
-						operation = operationService.transfer
-						(Double.valueOf(params.get("amount")), params.get("action"), currency, id, 
-								target, params.get("bank"));
-						billService.outward(operation);
-						log.info("{} has been sent to bill {} in bank {}", params.get("amount"), 
-								target, params.get("bank"));
-//						redirectAttributes.addFlashAttribute("message", result.getBody());
-//					}
-//					catch (PaymentException exc) {
-/*						log.warn(exc.getMessage(), exc);
-						modelMap.addAttribute("id", id);
-						modelMap.addAttribute("action", params.get("action"));
-						modelMap.addAttribute("balance", params.get("balance"));
-						modelMap.addAttribute("message", exc.getMessage());
-						response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
-						return "bill/external";*/
-//					}
+					operation = operationService.transfer
+					(Double.valueOf(params.get("amount")), params.get("action"), currency, id, 
+							target, params.get("bank"));
+					billService.outward(operation);
+					log.info("{} has been sent to bill {} in bank {}", params.get("amount"), 
+							target, params.get("bank"));
 				}
 				else {
 					log.warn(result.getBody());
-/*					modelMap.addAttribute("id", id);
-					modelMap.addAttribute("action", params.get("action"));
-					modelMap.addAttribute("balance", params.get("balance"));
-					modelMap.addAttribute("message", result.getBody());*/
-//					response.setStatus(result.getStatusCodeValue());
-//					return "bill/external";
 					return new ResponseEntity<String>(result.getBody(), 
 							HttpStatus.valueOf(result.getStatusCode().value()));
 				}
 			}
-/*			catch(HttpClientErrorException | HttpServerErrorException | 
-					UnknownHttpStatusCodeException exc) {
-				log.warn(exc.getResponseBodyAsString());
-				modelMap.addAttribute("id", id);
-				modelMap.addAttribute("action", params.get("action"));
-				modelMap.addAttribute("balance", params.get("balance"));
-				modelMap.addAttribute("message", exc.getResponseBodyAsString());
-				response.setStatus(exc.getRawStatusCode());
-				return "bill/external";
-			}*/
 			catch(ResourceAccessException exc) {
 				log.error(exc.getMessage());
-/*				modelMap.addAttribute("id", id);
-				modelMap.addAttribute("action", params.get("action"));
-				modelMap.addAttribute("balance", params.get("balance"));
-				modelMap.addAttribute("message", "Service is temporary unavailable");*/
-//				response.setStatus(HttpServletResponse.SC_SERVICE_UNAVAILABLE);
-//				return "bill/external";
 				return new ResponseEntity<String>(exc.getMessage(), HttpStatus.SERVICE_UNAVAILABLE);
 			}}
 		}
-//		return "redirect:/accounts/show/" + phone;
 		return ResponseEntity.ok().body("Done!");
 	}
 	
@@ -378,33 +304,15 @@ public class BankController extends BaseController {
 					produces = {MediaType.APPLICATION_JSON_VALUE, MediaType.APPLICATION_XML_VALUE})
 	public ResponseEntity<String> receiveMoney(@Valid @RequestBody OperationRequest dto) {	
 		
-/*		ValidatorFactory factory = Validation.buildDefaultValidatorFactory();
-		Validator validator = factory.getValidator();
-		Set<ConstraintViolation<OperationRequest>> violations = validator.validate(dto);		
-		if(!violations.isEmpty()) {
-			List<String> messages = new ArrayList<>();
-			for (ConstraintViolation<OperationRequest> violation : violations) {
-				messages.add(violation.getMessage());
-			}			
-			return new ResponseEntity<List<String>>(messages, HttpStatus.BAD_REQUEST);
-		}*/
-		
-//		try {
 	com.github.irybov.database.entity.Operation operation = operationService.transfer
 			(dto.getAmount(), Action.EXTERNAL.name().toLowerCase(), dto.getCurrency(), 
 					dto.getSender(), dto.getRecipient(), dto.getBank());
 			billService.external(operation);
 			log.info("{} has been recieved to bill {}", operation.getAmount(), operation.getRecipient());
-/*		}
-		catch (PaymentException exc) {
-			log.warn(exc.getMessage(), exc);
-			return ResponseEntity.internalServerError().body(exc.getMessage());
-		}
-*/		
+			
 		executorService.execute(() -> {
 			activateEmitter(dto.getRecipient(), dto.getAmount());
 		});
-
 		return ResponseEntity.ok().body("Successfully received");
 	}
 	

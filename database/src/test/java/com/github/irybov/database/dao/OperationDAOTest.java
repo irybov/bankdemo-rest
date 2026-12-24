@@ -25,6 +25,7 @@ import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.jdbc.Sql;
 
 import com.github.irybov.database.PostgreSQLContainerInitializer;
+import com.github.irybov.database.common.Action;
 import com.github.irybov.database.common.InvalidSortFieldException;
 import com.github.irybov.database.config.ModuleConfig;
 import com.github.irybov.database.entity.Operation;
@@ -64,11 +65,9 @@ class OperationDAOTest {
                       OffsetDateTime mindate, OffsetDateTime maxdate, int quantity) {
 
         OperationPage page = new OperationPage();
-        Pageable pageable = PageRequest.of(page.getPageNumber(), page.getPageSize(),
-                page.getSortDirection(), page.getSortBy());
+        Pageable pageable = PageRequest.of(page.getPageNumber(), page.getPageSize(), page.getSortDirection(), page.getSortBy());
 
-        Page<Operation> resultPage = operationDAO.getPage(id, action, minval, maxval,
-                mindate, maxdate, pageable);
+        Page<Operation> resultPage = operationDAO.getPage(id, action, minval, maxval, mindate, maxdate, pageable);
 
         assertThat(resultPage.getContent()).hasSize(quantity);
         assertThat(resultPage.getTotalElements()).isEqualTo(quantity);
@@ -118,7 +117,7 @@ class OperationDAOTest {
     void test_persist() {
         Operation operation = Operation.builder()
                 .amount(0.00)
-                .action("external")
+                .action(Action.EXTERNAL.name().toLowerCase())
                 .currency("SEA")
                 .createdAt(OffsetDateTime.now())
                 .bank("Demo")

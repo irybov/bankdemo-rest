@@ -53,28 +53,33 @@ import lombok.extern.slf4j.Slf4j;
 @Controller
 public class AuthController extends BaseController {
 	
-	@Autowired
-	@Qualifier("accountServiceAlias")
-	private AccountService accountService;
-	
-	@Autowired
-	private JWTUtility jwtUtility;
-	@Autowired
-	private AuthenticationManager authenticationManager;
-	@Autowired
-	private AccountDetailsService accountDetailsService;
-	
-	@Qualifier("beforeCreateAccountValidator")
+	private final AccountService accountService;
+	private final JWTUtility jwtUtility;
+	private final AuthenticationManager authenticationManager;
+	private final AccountDetailsService accountDetailsService;
+	private final EmailService emailService;
+	private final Cache<String, AccountRequest> pendingAccountsCache;
+	private final Cache<String, LoginRequest> otpCache;
 	private final Validator accountValidator;
-	public AuthController(Validator accountValidator) {
-		this.accountValidator = accountValidator;
-	}
 	
-	@Autowired
-	private EmailService emailService;
-	private Map<String, AccountRequest> accounts = new ConcurrentReferenceHashMap<>();
-	@Autowired
-	private Cache<String, LoginRequest> cache;
+	public AuthController(
+			@Qualifier("beforeCreateAccountValidator") Validator accountValidator, 
+			AccountService accountService, 
+			JWTUtility jwtUtility, 
+			AuthenticationManager authenticationManager, 
+			@Qualifier("accountServiceAlias") AccountDetailsService accountDetailsService, 
+			EmailService emailService, 
+			@Qualifier("pendingAccountsCache") Cache<String, AccountRequest> pendingAccountsCache, 
+			@Qualifier("otpCache") Cache<String, LoginRequest> otpCache) {
+		this.accountValidator = accountValidator;
+		this.accountService = accountService;
+		this.jwtUtility = jwtUtility;
+		this.authenticationManager = authenticationManager;
+		this.accountDetailsService = accountDetailsService;
+		this.emailService = emailService;
+		this.pendingAccountsCache = pendingAccountsCache;
+		this.otpCache = otpCache;
+	}
 
 	@Operation(description = "Sends OTP to email")
 	@ApiResponses(value = 
@@ -88,10 +93,9 @@ public class AuthController extends BaseController {
 		
 		authenticationManager.authenticate(new UsernamePasswordAuthenticationToken
 				 (loginRequest.getPhone(), loginRequest.getPassword()));
-		
 		AccountDetails details = accountDetailsService.loadUserByUsername(loginRequest.getPhone());
 		String code = emailService.sendVerificationCode(details.getAccount().getEmail());
-		cache.put(code, loginRequest);
+		otpCache.put(code, loginRequest);
 		return "Check your email";
 	}
 	
@@ -133,17 +137,8 @@ public class AuthController extends BaseController {
 			log.error(exc.getMessage(), exc);
 			return ResponseEntity.internalServerError().body(exc.getMessage());
 		}
-		accounts.putIfAbsent(key, accountRequest);
+		pendingAccountsCache.asMap().putIfAbsent(key, accountRequest);
 		return ResponseEntity.ok("Check your email");
-/*		
-		try {
-			accountService.saveAccount(accountRequest);
-			return new ResponseEntity<String>("Your account has been created", HttpStatus.CREATED);
-		}
-		catch (RuntimeException exc) {
-			log.error(exc.getMessage(), exc);
-			return new ResponseEntity<String>(exc.getMessage(), HttpStatus.CONFLICT);
-		}*/
 	}
 
 	@Operation(description = "Acivates account by email link")
@@ -158,21 +153,17 @@ public class AuthController extends BaseController {
 			@NotBlank(message = "Path variable must not be blank") 
 			@Size(min=8, max=8, message = "Path variable should be 8 chars length") String tail) {
 		
-		if(accounts.containsKey(tail)) {
-			AccountRequest accountRequest = accounts.get(tail);
-		
+		AccountRequest accountRequest = pendingAccountsCache.asMap().remove(tail);
+		if (accountRequest != null) {
 			try {
 				accountService.saveAccount(accountRequest);
-				accounts.remove(tail);
 				return new ResponseEntity<String>("Your account has been created", HttpStatus.CREATED);
 			}
 			catch (RuntimeException exc) {
 				log.error(exc.getMessage(), exc);
-				accounts.remove(tail);
 				return new ResponseEntity<String>(exc.getMessage(), HttpStatus.CONFLICT);
 			}
 		}
-		
 		return new ResponseEntity<String>("Link has been expired, try to register again", HttpStatus.GONE);
 	}
 
