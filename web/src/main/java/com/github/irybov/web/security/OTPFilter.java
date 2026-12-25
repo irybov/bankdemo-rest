@@ -56,8 +56,8 @@ public class OTPFilter extends OncePerRequestFilter {
 		String header = request.getHeader(HttpHeaders.AUTHORIZATION);
 		if(header != null && header.startsWith("OTP ")) {
 			
-			String code = header.substring(4);
-			code.trim();			
+			String code = header.substring(4).trim();
+//			code.trim();
 			if(code == null || code.isEmpty()) {
 				this.authenticationEntryPoint.commence(request, response, 
 						new InsufficientAuthenticationException("No code provided with header"));

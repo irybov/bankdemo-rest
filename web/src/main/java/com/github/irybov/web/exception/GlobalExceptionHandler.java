@@ -3,6 +3,7 @@ package com.github.irybov.web.exception;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.springframework.dao.DataAccessException;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -54,10 +55,12 @@ public class GlobalExceptionHandler {
 	}
 	
 	@ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
-	@ExceptionHandler(value = {PaymentException.class, PersistenceException.class})
+	@ExceptionHandler(value = {PaymentException.class, PersistenceException.class, DataAccessException.class})
 	String handleRuntimeException(RuntimeException exc) {
 		log.warn(exc.getMessage(), exc);
-		return exc.getMessage();
+		return exc instanceof DataAccessException
+				? "Database error occurred. Password was not changed."
+				: exc.getMessage();
 	}
 	
 	@ResponseStatus(HttpStatus.UNAUTHORIZED)

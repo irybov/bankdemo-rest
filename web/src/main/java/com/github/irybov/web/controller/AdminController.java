@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
+import java.io.UncheckedIOException;
 import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
@@ -15,6 +16,7 @@ import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -27,6 +29,7 @@ import java.util.zip.GZIPOutputStream;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.io.InputStreamResource;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
@@ -38,6 +41,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -70,7 +74,7 @@ import lombok.extern.slf4j.Slf4j;
 
 @Tag(name = "Controller for admin's actions ")
 @Slf4j
-//@Validated
+@Validated
 @Controller
 @PreAuthorize("hasRole('ADMIN')")
 public class AdminController extends BaseController {
@@ -95,7 +99,8 @@ public class AdminController extends BaseController {
 		{@ApiResponse(responseCode = "200", content = @Content(mediaType = "text/plain")), 
 		 @ApiResponse(responseCode = "400", content = @Content(mediaType = "text/plain")),
 		 @ApiResponse(responseCode = "404", content = @Content(mediaType = "text/plain"))})
-	@Parameter(description = "Phone number should be of 10 digits", required = true, schema = @Schema(type = "integer", format = "^\\d{10}$"))
+	@Parameter(description = "Phone number should be of 10 digits", required = true, 
+		schema = @Schema(type = "integer", format = "^\\d{10}$"))
 	@GetMapping("/accounts/{phone}/search")
 	public ResponseEntity<?> searchAccount(
 			@Parameter(description = "10-digit account phone number", example = "1234567890")
@@ -109,17 +114,13 @@ public class AdminController extends BaseController {
 			return new ResponseEntity<AccountResponse>(target, HttpStatus.OK);
 		}
 		catch (PersistenceException exc) {
-			log.error(exc.getMessage(), exc);
+			log.error("Database exception: account with phone {} not found", phone, exc);
 			
 			Map<String, String> map = Stream.of(new String[][] {{"report", exc.getMessage()},})
 							.collect(Collectors.toMap(data -> data[0], data -> data[1]));
 			String json = null;
-			try {
-				json = mapper.writeValueAsString(map);
-			}
-			catch (JsonProcessingException jpe) {
-				log.error(jpe.getMessage(), jpe);
-			}
+			try {json = mapper.writeValueAsString(map);}
+			catch (JsonProcessingException jpe) {log.error(jpe.getMessage(), jpe);}
 			return new ResponseEntity<String>(json, HttpStatus.NOT_FOUND);
 		}
 	}
@@ -128,20 +129,21 @@ public class AdminController extends BaseController {
 	@GetMapping(value = "/accounts", produces = MediaType.APPLICATION_OCTET_STREAM_VALUE)
 	public CompletableFuture<ResponseEntity<byte[]>> getClientsList(){
 		
-		return CompletableFuture.supplyAsync(() -> {
-			List<AccountResponse> clients = accountService.getAll();
-			if(clients == null || clients.isEmpty()) {throw new RuntimeException();}
-			byte[] bytes = null;
-			try {bytes = dataToGzipConverter(clients);} 
-			catch (IOException exc) {}
-			return ResponseEntity.ok()
-				.header(HttpHeaders.CONTENT_ENCODING, "gzip")
-				.body(bytes);
-		}, executorService)
-		.exceptionally(exc -> {
-			log.error(exc.getMessage(), exc);
-			return ResponseEntity.internalServerError().build();
-		});
+	    return CompletableFuture.supplyAsync(() -> {
+	        List<AccountResponse> clients = accountService.getAll();
+	        if (clients == null) {clients = Collections.emptyList();}
+	        try {
+	            byte[] bytes = dataToGzipConverter(clients);
+	            return ResponseEntity.ok()
+	                    .header(HttpHeaders.CONTENT_ENCODING, "gzip")
+	                    .body(bytes);
+	        }
+	        catch (IOException exc) {throw new UncheckedIOException("Error while compressing clients list", exc);}
+	    }, executorService)
+	    .exceptionally(exc -> {
+	        log.error("Failed to fetch clients list: {}", exc.getMessage(), exc);
+	        return ResponseEntity.internalServerError().build();
+	    });
 	}
 	
 	private byte[] dataToGzipConverter(List<AccountResponse> clients) throws IOException {
@@ -185,22 +187,21 @@ public class AdminController extends BaseController {
 	@PageableAPI
 	@GetMapping("/operations/{id}/pageable")
 	@ResponseBody
-	public RestPage<OperationResponse> getOperationsPage(@PathVariable int id,
-			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) Optional<LocalDate> mindate, 
-			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) Optional<LocalDate> maxdate,
+	public Page<OperationResponse> getOperationsPage(
+			@PathVariable int id,
+			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate mindate, 
+			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate maxdate,
 			@RequestParam(required = false) Double minval, 
-			@RequestParam(required = false) Double maxval,
+			@RequestParam(required = false) Double maxval, 
 			@RequestParam(required = false) String action, 
 			@SortDefault(sort = "id", direction = Sort.Direction.DESC) @PageableDefault Pageable pageable) {
 		
-		OffsetDateTime dateFrom = null;
-		OffsetDateTime dateTo = null;
-		if(mindate.isPresent()) dateFrom = OffsetDateTime.of(mindate.get(), LocalTime.MIN, ZoneOffset.UTC);
-		if(maxdate.isPresent()) dateTo = OffsetDateTime.of(maxdate.get(), LocalTime.MAX, ZoneOffset.UTC);
+		OffsetDateTime dateFrom = mindate != null ? OffsetDateTime.of(mindate, LocalTime.MIN, ZoneOffset.UTC) : null;
+		OffsetDateTime dateTo = maxdate != null ? OffsetDateTime.of(maxdate, LocalTime.MAX, ZoneOffset.UTC) : null;
 		
 		log.info("Admin {} requests list of operations with bill {}", authentication().getName(), id);
 		
-		return new RestPage<>(operationService.getPage(id, action, minval, maxval, dateFrom, dateTo, pageable));
+		return operationService.getPage(id, action, minval, maxval, dateFrom, dateTo, pageable);
 	}
 	
 	@Operation(description = "Exports bill's operations list to CSV file")
@@ -237,42 +238,36 @@ public class AdminController extends BaseController {
 	}
 	private byte[] dataToCsvConverter(BillResponse bill, List<OperationResponse> operations) throws Exception {
 
-		AccountResponse account = bill.getOwner();
-		
-		String[] owner = {account.getName(), account.getSurname(), account.getPhone()};		
-		List<String[]> data = new ArrayList<>();
-		data.add(owner);
-		data.add(new String[0]);
-		
-		String[] info = {bill.getCurrency(), String.valueOf(bill.getBalance()), bill.getCreatedAt()
-				.toString()};
-		data.add(info);
-		data.add(new String[0]);
-		
-		String[] header = {"Action", "Amount", "When", "Recipient", "Sender", "Bank"};
-		data.add(header);
-		
-		for(OperationResponse operation : operations) {
-			String[] row = {operation.getAction(),
-							String.valueOf(operation.getAmount()),
-							operation.getCreatedAt().toString(),
-							String.valueOf(operation.getRecipient()),
-							String.valueOf(operation.getSender()),
-							operation.getBank()};
-			data.add(row);
-		}
-		
-		byte[] byteArray = null;
-		try (ByteArrayOutputStream baos = new ByteArrayOutputStream();
-				Writer osw = new OutputStreamWriter(baos);
-				Writer pw = new PrintWriter(osw);
-				Writer bw = new BufferedWriter(pw);
-				CSVWriter writer = new CSVWriter(bw);) {
-			writer.writeAll(data);
-			writer.flush();
-			byteArray = baos.toByteArray();
-		}
-		return byteArray;		
+	    AccountResponse account = bill.getOwner();
+
+	    List<String[]> data = new ArrayList<>();
+	    data.add(new String[]{account.getName(), account.getSurname(), account.getPhone()});
+	    data.add(new String[0]);
+
+	    data.add(new String[]{bill.getCurrency(), String.valueOf(bill.getBalance()), bill.getCreatedAt().toString()});
+	    data.add(new String[0]);
+
+	    data.add(new String[]{"Action", "Amount", "When", "Recipient", "Sender", "Bank"});
+
+	    for (OperationResponse operation : operations) {
+	        data.add(new String[]{
+	                operation.getAction(),
+	                String.valueOf(operation.getAmount()),
+	                operation.getCreatedAt().toString(),
+	                String.valueOf(operation.getRecipient()),
+	                String.valueOf(operation.getSender()),
+	                operation.getBank()
+	        });
+	    }
+
+	    try (ByteArrayOutputStream baos = new ByteArrayOutputStream();
+	         Writer osw = new OutputStreamWriter(baos, StandardCharsets.UTF_8);
+	         Writer bw = new BufferedWriter(osw);
+	         CSVWriter writer = new CSVWriter(bw)) {
+	        writer.writeAll(data);
+	        writer.flush();
+	        return baos.toByteArray();
+	    }
 	}
 	
 }

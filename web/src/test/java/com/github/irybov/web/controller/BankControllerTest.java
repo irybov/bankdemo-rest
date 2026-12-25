@@ -1,5 +1,6 @@
 package com.github.irybov.web.controller;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.CoreMatchers.containsString;
 import static org.hamcrest.CoreMatchers.equalTo;
 import static org.hamcrest.CoreMatchers.is;
@@ -25,6 +26,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
@@ -32,11 +34,8 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
-import java.util.Currency;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
-import java.util.Set;
 import java.util.concurrent.Executor;
 
 import org.assertj.core.api.Assertions;
@@ -53,8 +52,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.DataRetrievalFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -65,11 +65,11 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.test.context.support.WithAnonymousUser;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.dataformat.xml.XmlMapper;
@@ -94,14 +94,14 @@ import com.github.irybov.service.service.OperationService;
 import com.github.irybov.web.config.CaffeineConfig;
 import com.github.irybov.web.config.SecurityBeans;
 import com.github.irybov.web.config.SecurityConfig;
+import com.github.irybov.web.misc.SseNotificationRegistry;
 import com.github.irybov.web.security.JWTUtility;
 
 import jakarta.persistence.EntityNotFoundException;
 
 @WithMockUser(username = "4444444444", roles = "CLIENT")
 @WebMvcTest(BankController.class)
-@Import(value = {SecurityConfig.class, SecurityBeans.class, CaffeineConfig.class, 
-			BillMapperImpl.class, AccountMapperImpl.class})
+@Import(value = {SecurityConfig.class, SecurityBeans.class, CaffeineConfig.class, BillMapperImpl.class, AccountMapperImpl.class})
 class BankControllerTest {
 
 	@MockitoBean
@@ -123,6 +123,8 @@ class BankControllerTest {
 	private ObjectMapper mapper;
 	@MockitoBean
 	private Executor executorService;
+	@MockitoBean
+	private SseNotificationRegistry registry;
 	@MockitoBean(answers = Answers.RETURNS_DEEP_STUBS)
 	private RestClient restClient;
 	
@@ -131,7 +133,6 @@ class BankControllerTest {
 	}
 	private String phone;
 	
-	private Set<Currency> currencies;
 	private static Account entity;
 	
 	private static Operation operation;	
@@ -147,13 +148,9 @@ class BankControllerTest {
 	private int port;
 	@Value("${external.payment-service}")
 	private String externalURL;
-	
-	@Autowired
-	ApplicationContext context;
 
 	@BeforeAll
 	static void prepare() {
-		
 		entity = new Account
 				("Kylie", "Bunbury", "4444444444", "bunbury@greenmail.io", LocalDate.of(1989, 01, 30), "blackmamba", true);
 		entity.setCreatedAt(OffsetDateTime.now());
@@ -164,38 +161,31 @@ class BankControllerTest {
 		builder = mock(Operation.OperationBuilder.class, Mockito.RETURNS_SELF);
 		bill = new Bill("SEA", true, entity);
 		
-//		modelMapper = new ModelMapper();
 		accountMapper = Mappers.getMapper(AccountMapper.class);
 		billMapper = Mappers.getMapper(BillMapper.class);
 	}
-	
 	@BeforeEach
-	void set_up() {
+	void set_up() {phone = authentication().getName();}
+	
+	@Test
+	void notifyRegistersEmitterForAuthenticatedPhone() throws Exception {
 		
-		currencies = new HashSet<>();
-		Currency usd = Currency.getInstance("USD");
-		currencies.add(usd);
-		Currency eur = Currency.getInstance("EUR");
-		currencies.add(eur);
-		Currency gbp = Currency.getInstance("GBP");
-		currencies.add(gbp);
-		Currency rub = Currency.getInstance("RUB");
-		currencies.add(rub);
-		
-		ReflectionTestUtils.setField(context.getBean(BankController.class), "currencies", currencies);
-		
-		phone = authentication().getName();
+	    when(registry.register("4444444444")).thenReturn(new SseEmitter(1_000L));
+
+	    mockMVC.perform(get("/bills/notify")
+	                    .accept(MediaType.TEXT_EVENT_STREAM))
+	            .andExpect(request().asyncStarted());
+
+	    verify(registry).register("4444444444");
 	}
 	
 	@Test
 	void can_get_client_info() throws Exception {
 
-//		AccountResponse account = modelMapper.map(entity, AccountResponse.class);
 		AccountResponse account = accountMapper.toDTO(entity, new CycleAvoidingMappingContext());
 		List<BillResponse> bills = new ArrayList<>();
 		Bill bill = new Bill("SEA", true, entity);
 //		bill.setOwner(entity);
-//		bills.add(modelMapper.map(bill, BillResponse.class));
 		bills.add(billMapper.toDTO(bill, new CycleAvoidingMappingContext()));
 		account.setBills(bills);
 		
@@ -235,25 +225,26 @@ class BankControllerTest {
 	@Test
 	void can_create_new_bill() throws Exception {
 		
-		Bill bill = new Bill("RUB", true, entity);
+		String iso4217 = "NOK";
+		Bill bill = new Bill(iso4217, true, entity);
 		bill.setBalance(BigDecimal.valueOf(0.00));
 		bill.setCreatedAt(OffsetDateTime.now());
 		bill.setUpdatedAt(OffsetDateTime.now());
 		bill.setId(0);
+		
 		when(accountService.addBill(any(BillRequest.class)))
-//			.thenReturn(modelMapper.map(bill, BillResponse.class));
 			.thenReturn(billMapper.toDTO(bill, new CycleAvoidingMappingContext()));
 		
 		mockMVC.perform(post("/bills")
 				.contentType(MediaType.APPLICATION_JSON)
-				.content(mapper.writeValueAsString(new BillRequest(phone, "RUB"))))
+				.content(mapper.writeValueAsString(new BillRequest(phone, iso4217))))
 			.andExpect(status().isCreated())
 			.andExpect(jsonPath("$.id").exists())
 			.andExpect(jsonPath("$.createdAt").exists())
 			.andExpect(jsonPath("$.updatedAt").exists())
 			.andExpect(jsonPath("$.active").value(true))
 			.andExpect(jsonPath("$.balance").value("0.0"))
-			.andExpect(jsonPath("$.currency").value("RUB"));
+			.andExpect(jsonPath("$.currency").value("NOK"));
 //			.andExpect(jsonPath("$.owner").exists());
 		
 		verify(accountService).addBill(any(BillRequest.class));
@@ -261,13 +252,20 @@ class BankControllerTest {
 	
 	@Test
 	void bill_creation_failed() throws Exception {
-		
+		// 1. Valid ISO-4217 code, but absent from allowed currencies.txt -> RegistrationException
 		Assertions.assertThatThrownBy(() ->
-		mockMVC.perform(post("/bills")
-				.contentType(MediaType.APPLICATION_JSON)
-				.content(mapper.writeValueAsString(new BillRequest(phone, "NOK"))))
+			mockMVC.perform(post("/bills")
+					.contentType(MediaType.APPLICATION_JSON)
+					.content(mapper.writeValueAsString(new BillRequest(phone, "JPY"))))
 			.andExpect(status().isBadRequest()))
 			.hasCause(new RegistrationException("Wrong currency provided"));
+		// 2. Invalid/non-existent ISO-4217 code -> IllegalArgumentException from Currency.getInstance()
+		Assertions.assertThatThrownBy(() ->
+			mockMVC.perform(post("/bills")
+					.contentType(MediaType.APPLICATION_JSON)
+					.content(mapper.writeValueAsString(new BillRequest(phone, "SEA"))))
+			.andExpect(status().isInternalServerError()))
+			.hasCauseInstanceOf(IllegalArgumentException.class);
 		
 		verify(accountService, never()).addBill(any(BillRequest.class));
 	}
@@ -282,67 +280,7 @@ class BankControllerTest {
 		
 		verify(billService).deleteBill(anyInt());
 	}
-/*	
-	@Test
-	void can_get_payment_html() throws Exception {
-		
-		mockMVC.perform(post("/bills/operate").with(csrf())
-										   .param("id", "0")
-										   .param("action", "deposit")
-										   .param("balance", "0.00")
-					)
-			.andExpect(status().isOk())
-			.andExpect(model().size(3))
-			.andExpect(model().attribute("id", "0"))
-			.andExpect(model().attribute("action", "deposit"))
-			.andExpect(model().attribute("balance", "0.00"))
-			.andExpect(view().name("bill/payment"));
-		
-		mockMVC.perform(post("/bills/operate").with(csrf())
-										   .param("id", "0")
-										   .param("action", "withdraw")
-										   .param("balance", "0.00")
-					)
-			.andExpect(status().isOk())
-			.andExpect(model().size(3))
-			.andExpect(model().attribute("id", "0"))
-			.andExpect(model().attribute("action", "withdraw"))
-			.andExpect(model().attribute("balance", "0.00"))
-			.andExpect(view().name("bill/payment"));
-	}
-
-	@Test
-	void can_get_transfer_html() throws Exception {
-		
-		mockMVC.perform(post("/bills/operate").with(csrf())
-										   .param("id", "0")
-										   .param("action", "transfer")
-										   .param("balance", "0.00")
-					)
-			.andExpect(status().isOk())
-			.andExpect(model().size(3))
-			.andExpect(model().attribute("id", "0"))
-			.andExpect(model().attribute("action", "transfer"))
-			.andExpect(model().attribute("balance", "0.00"))
-			.andExpect(view().name("bill/transfer"));
-	}
 	
-	@Test
-	void can_get_external_html() throws Exception {
-		
-		mockMVC.perform(post("/bills/operate").with(csrf())
-										   .param("id", "0")
-										   .param("action", "external")
-										   .param("balance", "0.00")
-					)
-			.andExpect(status().isOk())
-			.andExpect(model().size(3))
-			.andExpect(model().attribute("id", "0"))
-			.andExpect(model().attribute("action", "external"))
-			.andExpect(model().attribute("balance", "0.00"))
-			.andExpect(view().name("bill/external"));
-	}
-	*/
 	@Test
 	void check_bill_owner() throws Exception {
 		
@@ -350,7 +288,6 @@ class BankControllerTest {
 //		bill.setOwner(entity);
 		
 		when(billService.getBillDTO(anyInt()))
-//			.thenReturn(modelMapper.map(bill, BillResponse.class));
 			.thenReturn(billMapper.toDTO(bill, new CycleAvoidingMappingContext()));
 		
 		mockMVC.perform(get("/bills/{id}", "4"))
@@ -378,7 +315,6 @@ class BankControllerTest {
 		
 		mockMVC.perform(patch("/bills/{id}", "0")
 														.param("recipient", String.valueOf(id))
-//														.param("id", "0")
 														.param("action", "transfer")
 														.param("balance", "0.00")
 														.param("amount", "0.00")
@@ -386,46 +322,10 @@ class BankControllerTest {
 			.andExpect(status().isNotFound())
 			.andExpect(content().string(containsString
 					  ("Target bill with id: " + id + " not found")));
-/*			.andExpect(model().size(4))
-			.andExpect(model().attribute("id", 0))
-			.andExpect(model().attribute("action", "transfer"))
-			.andExpect(model().attribute("balance", "0.00"))
-			.andExpect(model().attribute("message", "Target bill with id: " + id + " not found"))
-			.andExpect(view().name("bill/transfer"));*/
 		
 		verify(billService, times(2)).getBillDTO(id);
 	}
 	
-	@Disabled
-	@Test
-	void wrong_format_input() throws Exception {
-		
-		mockMVC.perform(patch("/bills/{id}", "0")
-														.param("recipient", "XXX")
-//													    .param("id", "0")
-													    .param("action", "transfer")
-													    .param("balance", "0.00")
-					)
-			.andExpect(status().isBadRequest())
-			.andExpect(model().size(4))
-			.andExpect(model().attribute("id", 0))
-			.andExpect(model().attribute("action", "transfer"))
-			.andExpect(model().attribute("balance", "0.00"))
-			.andExpect(model().attribute("message", "Please provide correct bill number"))
-			.andExpect(view().name("bill/transfer"));
-	}
-/*
-	@Test
-	void can_get_password_html() throws Exception {
-		
-		mockMVC.perform(get("/accounts/password/{phone}", phone))
-			.andExpect(status().isOk())
-			.andExpect(model().size(1))
-			.andExpect(model().attributeExists("password"))
-			.andExpect(model().attribute("password", any(PasswordRequest.class)))
-			.andExpect(view().name("account/password"));
-	}
-	*/
 	@Test
 	void success_password_change() throws Exception {
 		
@@ -438,10 +338,6 @@ class BankControllerTest {
 				.content(mapper.writeValueAsString(pwDTO)))
 			.andExpect(status().isOk())
 			.andExpect(content().string(containsString("Password changed")));
-/*			.andExpect(model().size(2))
-			.andExpect(model().attributeExists("password"))
-			.andExpect(model().attribute("success", "Password changed"))
-			.andExpect(view().name("account/password"));*/
 		
 		verify(accountService).comparePassword(pwDTO.getOldPassword(), phone);
 	}
@@ -458,10 +354,6 @@ class BankControllerTest {
 				.content(mapper.writeValueAsString(pwDTO)))
 			.andExpect(status().isConflict())
 			.andExpect(content().string(containsString("Current password mismatch")));
-/*			.andExpect(model().size(2))
-			.andExpect(model().attributeExists("password"))
-			.andExpect(model().attribute("message", "Old password mismatch"))
-			.andExpect(view().name("account/password"));*/
 		
 		verify(accountService).comparePassword(pwDTO.getOldPassword(), phone);
 	}
@@ -482,19 +374,53 @@ class BankControllerTest {
 		    .andExpect(result -> 
 		      	assertTrue(result.getResolvedException() 
 		      		instanceof MethodArgumentNotValidException));
-//		    .andExpect(result -> 
-//		      	assertEquals("resource not found", result.getResolvedException().getMessage()));
-/*			.andExpect(model().size(1))
-			.andExpect(model().errorCount(2))
-			.andExpect(model().attributeExists("password"))
-			.andExpect(view().name("account/password"));*/
+	}
+	
+	@Test
+	void database_error_on_password_compare() throws Exception {
+		
+		PasswordRequest pwDTO = new PasswordRequest("blackmamba", "whitecorba");
+		
+		when(accountService.comparePassword(anyString(), anyString()))
+				.thenThrow(new DataRetrievalFailureException("Database connection failed"));
+		
+		mockMVC.perform(patch("/accounts/{phone}", phone)
+				.contentType(MediaType.APPLICATION_JSON)
+				.content(mapper.writeValueAsString(pwDTO)))
+			.andExpect(status().isInternalServerError())
+			.andExpect(result -> assertThat(result.getResolvedException())
+					.isInstanceOf(DataRetrievalFailureException.class))
+			.andExpect(content().string(containsString("Database error occurred. Password was not changed.")));
+		
+		verify(accountService).comparePassword(anyString(), anyString());
+		verify(accountService, never()).changePassword(anyString(), anyString());
+	}
+
+	@Test
+	void database_error_on_password_change() throws Exception {
+		
+		PasswordRequest pwDTO = new PasswordRequest("blackmamba", "whitecorba");
+		
+		when(accountService.comparePassword(anyString(), anyString())).thenReturn(true);
+		doThrow(new DataIntegrityViolationException("Failed to update password"))
+				.when(accountService).changePassword(anyString(), anyString());
+		
+		mockMVC.perform(patch("/accounts/{phone}", phone)
+				.contentType(MediaType.APPLICATION_JSON)
+				.content(mapper.writeValueAsString(pwDTO)))
+			.andExpect(status().isInternalServerError())
+			.andExpect(result -> assertThat(result.getResolvedException())
+					.isInstanceOf(DataIntegrityViolationException.class))
+			.andExpect(content().string(containsString("Database error occurred. Password was not changed.")));
+		
+		verify(accountService).comparePassword(anyString(), anyString());
+		verify(accountService).changePassword(anyString(), anyString());
 	}
 	
 	@Test
 	void wrong_bill_serial() throws Exception {
 		
 		when(billService.getBillDTO(anyInt()))
-//			.thenReturn(modelMapper.map(bill, BillResponse.class));
 			.thenReturn(billMapper.toDTO(bill, new CycleAvoidingMappingContext()));
 		when(restClient
 		.post() 
@@ -514,12 +440,6 @@ class BankControllerTest {
 						)
 			.andExpect(status().isNotFound())
 			.andExpect(content().string(containsString("No bill with serial 33 found")));
-/*			.andExpect(model().size(4))
-			.andExpect(model().attribute("id", 0))
-			.andExpect(model().attribute("action", "external"))
-			.andExpect(model().attribute("balance", "0.00"))
-			.andExpect(model().attribute("message", "No bill with serial 33 found"))
-			.andExpect(view().name("bill/external"));*/
 		
 		verify(billService).getBillDTO(anyInt());
 		verify(restClient, times(2)).post();
@@ -529,7 +449,6 @@ class BankControllerTest {
 	void wrong_bank_name() throws Exception {
 		
 		when(billService.getBillDTO(anyInt()))
-//			.thenReturn(modelMapper.map(bill, BillResponse.class));
 			.thenReturn(billMapper.toDTO(bill, new CycleAvoidingMappingContext()));
 		when(restClient
 		.post() 
@@ -549,12 +468,6 @@ class BankControllerTest {
 						)
 			.andExpect(status().isNotFound())
 			.andExpect(content().string(containsString("No bank with name Demo found")));
-/*			.andExpect(model().size(4))
-			.andExpect(model().attribute("id", 0))
-			.andExpect(model().attribute("action", "external"))
-			.andExpect(model().attribute("balance", "0.00"))
-			.andExpect(model().attribute("message", "No bank with name Demo found"))
-			.andExpect(view().name("bill/external"));*/
 		
 		verify(billService).getBillDTO(anyInt());
 		verify(restClient, times(2)).post();
@@ -564,7 +477,6 @@ class BankControllerTest {
 	void connection_failure() throws Exception {
 		
 		when(billService.getBillDTO(anyInt()))
-//			.thenReturn(modelMapper.map(bill, BillResponse.class));
 			.thenReturn(billMapper.toDTO(bill, new CycleAvoidingMappingContext()));
 		when(restClient
 		.post() 
@@ -584,12 +496,6 @@ class BankControllerTest {
 						)
 			.andExpect(status().isServiceUnavailable())
 			.andExpect(content().string(containsString("Service is temporary unavailable")));
-/*			.andExpect(model().size(4))
-			.andExpect(model().attribute("id", 0))
-			.andExpect(model().attribute("action", "external"))
-			.andExpect(model().attribute("balance", "0.00"))
-			.andExpect(model().attribute("message", "Service is temporary unavailable"))
-			.andExpect(view().name("bill/external"));*/
 		
 		verify(billService).getBillDTO(anyInt());
 		verify(restClient, times(2)).post();
@@ -600,7 +506,6 @@ class BankControllerTest {
 		
 		when(builder.build()).thenReturn(operation);
 		when(billService.getBillDTO(anyInt()))
-//			.thenReturn(modelMapper.map(bill, BillResponse.class));
 			.thenReturn(billMapper.toDTO(bill, new CycleAvoidingMappingContext()));
 		doNothing().when(executorService).execute(any(Runnable.class));
 		
@@ -633,20 +538,16 @@ class BankControllerTest {
 						)
 			.andExpect(status().isOk())
 			.andExpect(content().string(containsString("Done!")));
-//			.andExpect(redirectedUrl("/accounts/show/" + phone));
 				
 		mockMVC.perform(patch("/bills/{id}", "0")
-//													    .param("id", "0")
 													    .param("action", "withdraw")
 													    .param("balance", "0.00")
 													    .param("amount", "0.00")
 						)
 			.andExpect(status().isOk())
 			.andExpect(content().string(containsString("Done!")));
-//			.andExpect(redirectedUrl("/accounts/show/" + phone));
 				
 		mockMVC.perform(patch("/bills/{id}", "0")
-//														.param("id", "0")
 														.param("action", "transfer")
 														.param("balance", "0.00")
 														.param("amount", "0.00")
@@ -697,7 +598,6 @@ class BankControllerTest {
 		
 		when(builder.build()).thenReturn(operation);
 		when(billService.getBillDTO(anyInt()))
-//			.thenReturn(modelMapper.map(bill, BillResponse.class));
 			.thenReturn(billMapper.toDTO(bill, new CycleAvoidingMappingContext()));
 		
 		when(operationService.deposit(anyDouble(), anyString(), anyString(), anyInt(), anyString()))
@@ -725,56 +625,31 @@ class BankControllerTest {
 			.thenReturn(new ResponseEntity<>(new String(), HttpStatus.OK));
 		
 		mockMVC.perform(patch("/bills/{id}", "0")
-//													    .param("id", "0")
 													    .param("action", "deposit")
 													    .param("balance", "0.00")
 													    .param("amount", "0.00")
 						)
 				.andExpect(status().isInternalServerError())
-				.andExpect(content().string(containsString
-						("Amount of money should be higher than zero")));
-/*				.andExpect(model().size(4))
-				.andExpect(model().attribute("id", 0))
-				.andExpect(model().attribute("action", "deposit"))
-				.andExpect(model().attribute("balance", "0.00"))
-				.andExpect(model().attribute("message", "Amount of money should be higher than zero"))
-				.andExpect(view().name("bill/payment"));*/
+				.andExpect(content().string(containsString("Amount of money should be higher than zero")));
 				
 		mockMVC.perform(patch("/bills/{id}", "0")
-//													    .param("id", "0")
 													    .param("action", "withdraw")
 													    .param("balance", "0.00")
 													    .param("amount", "0.00")
 						)
 				.andExpect(status().isInternalServerError())
-				.andExpect(content().string(containsString
-						("Amount of money should be higher than zero")));
-/*				.andExpect(model().size(4))
-				.andExpect(model().attribute("id", 0))
-				.andExpect(model().attribute("action", "withdraw"))
-				.andExpect(model().attribute("balance", "0.00"))
-				.andExpect(model().attribute("message", "Amount of money should be higher than zero"))
-				.andExpect(view().name("bill/payment"));*/
+				.andExpect(content().string(containsString("Amount of money should be higher than zero")));
 				
 		mockMVC.perform(patch("/bills/{id}", "0")
-//														.param("id", "0")
 														.param("action", "transfer")
 														.param("balance", "0.00")
 														.param("amount", "0.00")
 														.param("recipient", "22")
 						)
 				.andExpect(status().isInternalServerError())
-				.andExpect(content().string(containsString
-						("Amount of money should be higher than zero")));
-/*				.andExpect(model().size(4))
-				.andExpect(model().attribute("id", 0))
-				.andExpect(model().attribute("action", "transfer"))
-				.andExpect(model().attribute("balance", "0.00"))
-				.andExpect(model().attribute("message", "Amount of money should be higher than zero"))
-				.andExpect(view().name("bill/transfer"));*/
+				.andExpect(content().string(containsString("Amount of money should be higher than zero")));
 		
 		mockMVC.perform(patch("/bills/{id}", "0")
-//														.param("id", "0")
 														.param("action", "external")
 														.param("balance", "0.00")
 														.param("amount", "0.00")
@@ -782,14 +657,7 @@ class BankControllerTest {
 													    .param("recipient", "22")
 						)
 				.andExpect(status().isInternalServerError())
-				.andExpect(content().string(containsString
-						("Amount of money should be higher than zero")));
-/*				.andExpect(model().size(4))
-				.andExpect(model().attribute("id", 0))
-				.andExpect(model().attribute("action", "external"))
-				.andExpect(model().attribute("balance", "0.00"))
-				.andExpect(model().attribute("message", "Amount of money should be higher than zero"))
-				.andExpect(view().name("bill/external"));*/
+				.andExpect(content().string(containsString("Amount of money should be higher than zero")));
 		
 		OperationRequest dto = new OperationRequest(777, 3, "USD", 0.00, "Demo");
 		mockMVC.perform(post("/bills/external").header("Origin", externalURL)
@@ -797,8 +665,7 @@ class BankControllerTest {
 												.content(mapper.writeValueAsString(dto))
 						)
 				.andExpect(status().isBadRequest())
-				.andExpect(content().string(containsString
-						("Amount of money should be higher than zero")));		
+				.andExpect(content().string(containsString("Amount of money should be at least 0.01")));		
 
 		verify(operationService).deposit(anyDouble(), anyString(), anyString(), anyInt(), 
 				anyString());
@@ -819,7 +686,6 @@ class BankControllerTest {
 		
 		when(builder.build()).thenReturn(operation);
 		when(billService.getBillDTO(anyInt()))
-//			.thenReturn(modelMapper.map(bill, BillResponse.class));
 			.thenReturn(billMapper.toDTO(bill, new CycleAvoidingMappingContext()));
 		
 		when(operationService.withdraw(anyDouble(), anyString(), anyString(), anyInt(), anyString()))
@@ -843,7 +709,6 @@ class BankControllerTest {
 			.thenReturn(new ResponseEntity<>(new String(), HttpStatus.OK));
 				
 		mockMVC.perform(patch("/bills/{id}", "0")
-//													    .param("id", "0")
 													    .param("action", "withdraw")
 													    .param("balance", "0.00")
 													    .param("amount", "0.01")
@@ -851,15 +716,8 @@ class BankControllerTest {
 				.andExpect(status().isInternalServerError())
 				.andExpect(content().string(containsString
 						("Not enough money to complete operation")));
-/*				.andExpect(model().size(4))
-				.andExpect(model().attribute("id", 0))
-				.andExpect(model().attribute("action", "withdraw"))
-				.andExpect(model().attribute("balance", "0.00"))
-				.andExpect(model().attribute("message", "Not enough money to complete operation"))
-				.andExpect(view().name("bill/payment"));*/
 		
 		mockMVC.perform(patch("/bills/{id}", "0")
-//														.param("id", "0")
 														.param("action", "transfer")
 														.param("balance", "0.00")
 														.param("amount", "0.01")
@@ -868,15 +726,8 @@ class BankControllerTest {
 				.andExpect(status().isInternalServerError())
 				.andExpect(content().string(containsString
 						("Not enough money to complete operation")));
-/*				.andExpect(model().size(4))
-				.andExpect(model().attribute("id", 0))
-				.andExpect(model().attribute("action", "transfer"))
-				.andExpect(model().attribute("balance", "0.00"))
-				.andExpect(model().attribute("message", "Not enough money to complete operation"))
-				.andExpect(view().name("bill/transfer"));*/
 		
 		mockMVC.perform(patch("/bills/{id}", "0")
-//														.param("id", "0")
 														.param("action", "external")
 														.param("balance", "0.00")
 														.param("amount", "0.01")
@@ -886,12 +737,6 @@ class BankControllerTest {
 				.andExpect(status().isInternalServerError())
 				.andExpect(content().string(containsString
 						("Not enough money to complete operation")));
-/*				.andExpect(model().size(4))
-				.andExpect(model().attribute("id", 0))
-				.andExpect(model().attribute("action", "external"))
-				.andExpect(model().attribute("balance", "0.00"))
-				.andExpect(model().attribute("message", "Not enough money to complete operation"))
-				.andExpect(view().name("bill/external"));*/
 
 		verify(operationService).withdraw(anyDouble(), anyString(), anyString(), anyInt(), 
 				anyString());
@@ -909,7 +754,6 @@ class BankControllerTest {
 		
 		when(builder.build()).thenReturn(operation);
 		when(billService.getBillDTO(anyInt()))
-//			.thenReturn(modelMapper.map(bill, BillResponse.class));
 			.thenReturn(billMapper.toDTO(bill, new CycleAvoidingMappingContext()));
 
 		when(operationService.transfer(anyDouble(), anyString(), anyString(), anyInt(), anyInt(), 
@@ -931,7 +775,6 @@ class BankControllerTest {
 			.thenReturn(new ResponseEntity<>(new String(), HttpStatus.OK));
 		
 		mockMVC.perform(patch("/bills/{id}", "0")
-//													    .param("id", "0")
 													    .param("action", "transfer")
 													    .param("balance", "0.00")
 													    .param("amount", "0.00")
@@ -940,15 +783,8 @@ class BankControllerTest {
 				.andExpect(status().isInternalServerError())
 				.andExpect(content().string(containsString
 						("Source and target bills should not be the same")));
-/*				.andExpect(model().size(4))
-				.andExpect(model().attribute("id", 0))
-				.andExpect(model().attribute("action", "transfer"))
-				.andExpect(model().attribute("balance", "0.00"))
-				.andExpect(model().attribute("message", "Source and target bills should not be the same"))
-				.andExpect(view().name("bill/transfer"));*/
 		
 		mockMVC.perform(patch("/bills/{id}", "0")
-//			    										.param("id", "0")
 													    .param("action", "external")
 													    .param("balance", "0.00")
 													    .param("amount", "0.00")
@@ -958,12 +794,6 @@ class BankControllerTest {
 				.andExpect(status().isInternalServerError())
 				.andExpect(content().string(containsString
 						("Source and target bills should not be the same")));
-/*				.andExpect(model().size(4))
-				.andExpect(model().attribute("id", 0))
-				.andExpect(model().attribute("action", "external"))
-				.andExpect(model().attribute("balance", "0.00"))
-				.andExpect(model().attribute("message", "Source and target bills should not be the same"))
-				.andExpect(view().name("bill/external"));*/
 		
 		OperationRequest dto = new OperationRequest(777, 777, "USD", 0.01, "Demo");
 		mockMVC.perform(post("/bills/external").header("Origin", externalURL)
@@ -987,7 +817,6 @@ class BankControllerTest {
 		
 		when(builder.build()).thenReturn(operation);
 		when(billService.getBillDTO(anyInt()))
-//			.thenReturn(modelMapper.map(bill, BillResponse.class));
 			.thenReturn(billMapper.toDTO(bill, new CycleAvoidingMappingContext()));
 
 		when(operationService.transfer(anyDouble(), anyString(), anyString(), anyInt(), anyInt(), 
@@ -1008,7 +837,6 @@ class BankControllerTest {
 				
 		mockMVC.perform(patch("/bills/{id}", "0")
 														.param("recipient", "22")
-//														.param("id", "0")
 														.param("action", "transfer")
 														.param("balance", "0.01")
 														.param("amount", "0.01")
@@ -1016,17 +844,10 @@ class BankControllerTest {
 				.andExpect(status().isInternalServerError())
 				.andExpect(content().string(containsString
 						("Wrong currency type of the target bill")));
-/*				.andExpect(model().size(4))
-				.andExpect(model().attribute("id", 0))
-				.andExpect(model().attribute("action", "transfer"))
-				.andExpect(model().attribute("balance", "0.01"))
-				.andExpect(model().attribute("message", "Wrong currency type of the target bill"))
-				.andExpect(view().name("bill/transfer"));*/
 		
 		mockMVC.perform(patch("/bills/{id}", "0")
 														.param("recipient", "22")
 														.param("bank", "Demo")
-//														.param("id", "0")
 														.param("action", "external")
 														.param("balance", "0.01")
 														.param("amount", "0.01")
@@ -1034,13 +855,6 @@ class BankControllerTest {
 				.andExpect(status().isBadRequest())
 				.andExpect(content().string(containsString
 						("Wrong currency type SEA for the target bill 22")));
-/*				.andExpect(model().size(4))
-				.andExpect(model().attribute("id", 0))
-				.andExpect(model().attribute("action", "external"))
-				.andExpect(model().attribute("balance", "0.01"))
-				.andExpect(model().attribute("message", 
-						"Wrong currency type SEA for the target bill 22"))
-				.andExpect(view().name("bill/external"));*/
 		
 		OperationRequest dto = new OperationRequest(777, 3, "SEA", 0.01, "Demo");
 		mockMVC.perform(post("/bills/external").header("Origin", externalURL)
@@ -1068,9 +882,9 @@ class BankControllerTest {
 						)
 			.andExpect(status().isBadRequest())
 			.andExpect(content().string(containsString("Sender's bill number should be less than 10 digits length")))
-			.andExpect(content().string(containsString("Recepient's bill number should be positive")))
+			.andExpect(content().string(containsString("Recipient's bill number should be positive")))
 			.andExpect(content().string(containsString("Currency code should be 3 capital characters length")))
-			.andExpect(content().string(containsString("Amount of money should be higher than zero")));
+			.andExpect(content().string(containsString("Amount of money should be at least 0.01")));
 		
 		dto = new OperationRequest(null, null, " ", null, null);
 		mockMVC.perform(post("/bills/external").header("Origin", externalURL)
@@ -1079,7 +893,7 @@ class BankControllerTest {
 						)
 			.andExpect(status().isBadRequest())
 			.andExpect(content().string(containsString("Sender must not be null")))
-			.andExpect(content().string(containsString("Recepient must not be null")))
+			.andExpect(content().string(containsString("Recipient must not be null")))
 			.andExpect(content().string(containsString("Currency must not be blank")))
 			.andExpect(content().string(containsString("Amount must not be null")))
 			.andExpect(content().string(containsString("Bank name must not be blank")));
@@ -1148,10 +962,7 @@ class BankControllerTest {
 	}	
 	
 	@AfterEach
-	void tear_down() {
-		currencies = null;
-		phone = null;
-	}
+	void tear_down() {phone = null;}
 	
 	@AfterAll
 	static void clear() {
@@ -1160,7 +971,6 @@ class BankControllerTest {
     	builder = null;
 		bill = null;
 		
-//		modelMapper = null;
 		accountMapper = null;
 		billMapper = null;
 	}

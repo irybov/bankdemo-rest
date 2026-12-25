@@ -152,6 +152,7 @@ public class BankController extends BaseController {
 	public BillResponse createBill(@Valid @RequestBody BillRequest billRequest, HttpServletResponse response) {
 
 		String currency = billRequest.getCurrency().toUpperCase();
+		
 		if(currencies.contains(Currency.getInstance(currency))) {
 			log.info("Client {} creates new {} bill", billRequest.getPhone(), currency);
 	//		if(params.get("currency").isEmpty()) return "Please choose currency type";
@@ -304,15 +305,13 @@ public class BankController extends BaseController {
 					produces = {MediaType.APPLICATION_JSON_VALUE, MediaType.APPLICATION_XML_VALUE})
 	public ResponseEntity<String> receiveMoney(@Valid @RequestBody OperationRequest dto) {	
 		
-	com.github.irybov.database.entity.Operation operation = operationService.transfer
-			(dto.getAmount(), Action.EXTERNAL.name().toLowerCase(), dto.getCurrency(), 
-					dto.getSender(), dto.getRecipient(), dto.getBank());
-			billService.external(operation);
-			log.info("{} has been recieved to bill {}", operation.getAmount(), operation.getRecipient());
+		com.github.irybov.database.entity.Operation operation = operationService.transfer
+		(dto.getAmount(), Action.EXTERNAL.name().toLowerCase(), dto.getCurrency(), 
+				dto.getSender(), dto.getRecipient(), dto.getBank());
+		billService.external(operation);
+		log.info("{} has been recieved to bill {}", operation.getAmount(), operation.getRecipient());
 			
-		executorService.execute(() -> {
-			activateEmitter(dto.getRecipient(), dto.getAmount());
-		});
+		executorService.execute(() -> {activateEmitter(dto.getRecipient(), dto.getAmount());});
 		return ResponseEntity.ok().body("Successfully received");
 	}
 	
@@ -339,19 +338,17 @@ public class BankController extends BaseController {
 		 @ApiResponse(responseCode = "409", description = "Current password mismatch", content = @Content(mediaType = "text/plain"))})
 	@PreAuthorize("hasRole('CLIENT') or hasRole('ADMIN')")
 	@PatchMapping("/accounts/{phone}")
-	@ResponseBody
-	public String submitPassword(@PathVariable String phone, 
-			@Valid @RequestBody PasswordRequest passwordRequest, HttpServletResponse response) {
+	public ResponseEntity<String> submitPassword(@PathVariable String phone, 
+			@Valid @RequestBody PasswordRequest passwordRequest) {
 		
 		if(!accountService.comparePassword(passwordRequest.getOldPassword(), phone)) {
 			log.warn("User {} fails to confirm current password", authentication().getName());
-			response.setStatus(HttpServletResponse.SC_CONFLICT);
-			return "Current password mismatch";
+			return ResponseEntity.status(HttpStatus.CONFLICT).body("Current password mismatch");
 		}
 		accountService.changePassword(phone, passwordRequest.getNewPassword());
 			
 		log.info("User {} changes password to a new one", authentication().getName());
-		return "Password changed";
+		return ResponseEntity.ok("Password changed");
 	}
 	
 }

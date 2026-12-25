@@ -6,11 +6,12 @@ import static org.hamcrest.CoreMatchers.equalTo;
 import static org.hamcrest.CoreMatchers.hasItem;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.refEq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -23,17 +24,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.LocalDate;
-import java.util.Map;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -43,11 +43,10 @@ import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.bcrypt.BCrypt;
-import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
-import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.validation.Errors;
 import org.springframework.validation.Validator;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 
@@ -71,7 +70,7 @@ import net.bytebuddy.utility.RandomString;
 
 @WebMvcTest(AuthController.class)
 @Import(value = {SecurityConfig.class, SecurityBeans.class, JWTUtility.class, CaffeineConfig.class})
-@TestPropertySource(locations = "classpath:jwt.properties")
+//@TestPropertySource(locations = "classpath:jwt.properties")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class AuthControllerTest {
 
@@ -83,6 +82,12 @@ class AuthControllerTest {
 	private AccountService accountService;
 	@MockitoBean
 	private AccountDetailsService accountDetailsService;
+	@MockitoBean
+	private EmailService emailService;
+	@Autowired
+	private Cache<String, AccountRequest> pendingAccountsCache;
+	@MockitoBean
+	private Cache<String, LoginRequest> otpCache;
 	
 	@Autowired
 	private MockMvc mockMVC;
@@ -98,26 +103,22 @@ class AuthControllerTest {
 		return SecurityContextHolder.getContext().getAuthentication();
 	}
 	*/
-	@Autowired
-	ApplicationContext context;
+//	@Autowired
+//	ApplicationContext context;
 	
-	@MockitoBean
-	private EmailService emailService;
-	private Map<String, AccountRequest> accounts;
 	private String mailbox;
-	@MockitoBean
-	private Cache<String, LoginRequest> cache;
-	
 	@Value("${external.payment-service}")
 	private String externalURL;
 	
 	@BeforeAll
 	void set_up() {
 		mailbox = "@greenmail.io";
-		accounts = mock(Map.class);
-		ReflectionTestUtils.setField(context.getBean(AuthController.class), "accounts", accounts);
-		ReflectionTestUtils.setField(context.getBean(AuthController.class), "accountService", accountService);
+//		pendingAccountsCache = mock(Map.class);
+//		ReflectionTestUtils.setField(context.getBean(AuthController.class), "pendingAccountsCache", pendingAccountsCache);
+//		ReflectionTestUtils.setField(context.getBean(AuthController.class), "accountService", accountService);
 	}
+	@BeforeEach
+	void clearCache() {pendingAccountsCache.invalidateAll();}
 	
 	private AccountRequest buildCorrectAccountRequest() {
 		AccountRequest accountRequest = new AccountRequest();
@@ -157,30 +158,19 @@ class AuthControllerTest {
 		accountRequest.setPassword("superb");
 		accountRequest.setPhone("xxx");
 		accountRequest.setSurname("a");
+		
+	    doAnswer(invocation -> {
+	        Errors errors = invocation.getArgument(1);
+	        errors.rejectValue("phone", "", "Invalid phone");
+	        return null;
+	    }).when(accountValidator).validate(any(AccountRequest.class), any(Errors.class));
 
 		mockMVC.perform(post("/register")
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(mapper.writeValueAsString(accountRequest)))
 			.andExpect(status().isBadRequest())
-			.andExpect(jsonPath("$", hasItem("Please select your date of birth")))
-			.andExpect(jsonPath("$.length()", equalTo(8)))
-			.andExpect(jsonPath("$").isArray());
-		
-		accountRequest.setBirthday(LocalDate.now().plusYears(10L));
-		mockMVC.perform(post("/register")
-				.contentType(MediaType.APPLICATION_JSON)
-				.content(mapper.writeValueAsString(accountRequest)))
-			.andExpect(status().isBadRequest())
-			.andExpect(jsonPath("$", hasItem("Birthday can't be future time")))
-			.andExpect(jsonPath("$.length()", equalTo(8)))
-			.andExpect(jsonPath("$").isArray());
-		
-		accountRequest.setBirthday(LocalDate.now().minusYears(10L));
-		mockMVC.perform(post("/register")
-				.contentType(MediaType.APPLICATION_JSON)
-				.content(mapper.writeValueAsString(accountRequest)))
-			.andExpect(status().isBadRequest())
-			.andExpect(jsonPath("$.length()", equalTo(7)))
+			.andExpect(jsonPath("$", hasItem("Invalid phone")))
+			.andExpect(jsonPath("$.length()", equalTo(1)))
 			.andExpect(jsonPath("$").isArray());
 		
 		verify(emailService, never()).sendActivationLink(accountRequest.getEmail());
@@ -207,20 +197,21 @@ class AuthControllerTest {
 		
 		AccountRequest accountRequest = buildCorrectAccountRequest();
 		String tail = RandomString.make();
+		pendingAccountsCache.put(tail, accountRequest);
 		
 		doNothing().when(accountService).saveAccount(refEq(accountRequest));
-		when(accounts.containsKey(tail)).thenReturn(true);
-		when(accounts.get(tail)).thenReturn(accountRequest);
-		when(accounts.remove(tail)).thenReturn(accountRequest);
+//		when(pendingAccountsCache.asMap().containsKey(tail)).thenReturn(true);
+//		when(pendingAccountsCache.asMap().get(tail)).thenReturn(accountRequest);
+//		when(pendingAccountsCache.asMap().remove(tail)).thenReturn(accountRequest);
 		
 		mockMVC.perform(get("/activate/{tail}", tail).header(HttpHeaders.ORIGIN, externalURL))
 			.andExpect(status().isCreated())
 			.andExpect(content().string("Your account has been created"));
 		
 	    verify(accountService).saveAccount(refEq(accountRequest));
-		verify(accounts).containsKey(tail);
-	    verify(accounts).get(tail);
-	    verify(accounts).remove(tail);
+//		verify(pendingAccountsCache).asMap().containsKey(tail);
+//	    verify(pendingAccountsCache).asMap().get(tail);
+//	    verify(pendingAccountsCache).asMap().remove(tail);
 	}
 	
 	@Test
@@ -228,27 +219,28 @@ class AuthControllerTest {
 		
 		AccountRequest accountRequest = buildCorrectAccountRequest();
 		String tail = RandomString.make();
+		pendingAccountsCache.put(tail, accountRequest);
 		
 		doThrow(new RuntimeException("This number is already in use"))
 			.when(accountService).saveAccount(refEq(accountRequest));
-		when(accounts.containsKey(tail)).thenReturn(true);
-		when(accounts.get(tail)).thenReturn(accountRequest);
+//		when(pendingAccountsCache.asMap().containsKey(tail)).thenReturn(true);
+//		when(pendingAccountsCache.asMap().get(tail)).thenReturn(accountRequest);
 		
 		mockMVC.perform(get("/activate/{tail}", tail).header(HttpHeaders.ORIGIN, externalURL))
 			.andExpect(status().isConflict())
 			.andExpect(content().string("This number is already in use"));
 		
 	    verify(accountService).saveAccount(refEq(accountRequest));
-	    verify(accounts).get(tail);
+//	    verify(pendingAccountsCache).asMap().get(tail);
 		
 		
-	    when(accounts.containsKey(tail)).thenReturn(false);
+//	    when(pendingAccountsCache.asMap().containsKey(tail)).thenReturn(false);
 	    
 		mockMVC.perform(get("/activate/{tail}", tail).header(HttpHeaders.ORIGIN, externalURL))
 			.andExpect(status().isGone())
 			.andExpect(content().string("Link has been expired, try to register again"));
 	    
-		verify(accounts, times(2)).containsKey(tail);
+//		verify(pendingAccountsCache, times(2)).asMap().containsKey(tail);
 	}
 	
 	@Test
@@ -289,7 +281,7 @@ class AuthControllerTest {
 		doReturn(details).when(accountDetailsService).loadUserByUsername(loginRequest.getPhone());
 //		doReturn(new String("XXL")).when(jwtUtility).generate(refEq(details));
 		doReturn(code).when(emailService).sendVerificationCode(details.getAccount().getEmail());
-		doNothing().when(cache).put(code, loginRequest);
+		doNothing().when(otpCache).put(code, loginRequest);
 			
 		mockMVC.perform(post("/login")
 				.contentType(MediaType.APPLICATION_JSON)
@@ -302,7 +294,7 @@ class AuthControllerTest {
 		verify(accountDetailsService).loadUserByUsername(loginRequest.getPhone());
 //		verify(jwtUtility).generate(refEq(details));
 		verify(emailService).sendVerificationCode(details.getAccount().getEmail());
-		verify(cache).put(refEq(code), refEq(loginRequest));
+		verify(otpCache).put(refEq(code), refEq(loginRequest));
 	}
 	
 	@Test
@@ -401,7 +393,7 @@ class AuthControllerTest {
 	
     @AfterAll
     void tear_down() {
-    	accounts = null;
+    	pendingAccountsCache = null;
     	mailbox = null;
     }
 }

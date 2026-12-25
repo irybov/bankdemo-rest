@@ -64,10 +64,10 @@ public class AuthController extends BaseController {
 	
 	public AuthController(
 			@Qualifier("beforeCreateAccountValidator") Validator accountValidator, 
-			AccountService accountService, 
+			@Qualifier("accountServiceAlias") AccountService accountService, 
 			JWTUtility jwtUtility, 
 			AuthenticationManager authenticationManager, 
-			@Qualifier("accountServiceAlias") AccountDetailsService accountDetailsService, 
+			AccountDetailsService accountDetailsService, 
 			EmailService emailService, 
 			@Qualifier("pendingAccountsCache") Cache<String, AccountRequest> pendingAccountsCache, 
 			@Qualifier("otpCache") Cache<String, LoginRequest> otpCache) {

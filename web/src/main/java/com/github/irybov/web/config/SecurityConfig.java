@@ -122,9 +122,7 @@ public class SecurityConfig {
     }
     
 	@Bean
-    public WebSecurityCustomizer webSecurityCustomizer() {
-        return (web) -> web.ignoring().requestMatchers("/error");
-    }
+    public WebSecurityCustomizer webSecurityCustomizer() {return (web) -> web.ignoring().requestMatchers("/error");}
 	
 	@Bean
 	@Order(1)
@@ -196,9 +194,7 @@ public class SecurityConfig {
     }
     
     @Bean
-    public OTPFilter otpFilter() {
-    	return new OTPFilter();
-    }
+    public OTPFilter otpFilter() {return new OTPFilter();}
 	
 /*    @Override
     public void addCorsMappings(CorsRegistry registry) {
@@ -233,8 +229,8 @@ public class SecurityConfig {
 	    source.registerCorsConfiguration("/activate/*", activation);
 
 		CorsConfiguration internal = new CorsConfiguration();
-	 	internal.setAllowedOrigins(Arrays.asList("http://" + uri + ":" + "[*]"));
-//		configuration.setAllowedOriginPatterns(Arrays.asList("http://" + uri +":" + port));
+//	 	internal.setAllowedOrigins(Arrays.asList("http://" + uri + ":" + "[*]"));
+	 	internal.setAllowedOriginPatterns(Arrays.asList("http://" + uri +":" + "[*]"));
 	 	internal.setAllowedMethods(Arrays.asList("*"));
 	 	internal.setAllowCredentials(true);
 	 	internal.setExposedHeaders(Arrays.asList("*"));

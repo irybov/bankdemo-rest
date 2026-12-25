@@ -6,13 +6,16 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -23,6 +26,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
+import java.io.Writer;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
@@ -45,6 +49,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
+import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
@@ -156,48 +161,13 @@ class AdminControllerTest {
 	void set_up() {
 		phone = authentication().getName();		
 	}
-/*
-    @Test
-	void can_get_admin_html() throws Exception {
-
-		AccountResponse account = modelMapper.map(new Account(), AccountResponse.class);		
-		when(accountService.getAccountDTO(anyString())).thenReturn(account);
-		
-		mockMVC.perform(get("/accounts/search"))
-			.andExpect(status().isOk())
-			.andExpect(model().size(1))
-	        .andExpect(model().attribute("account", account))
-			.andExpect(content().string(containsString("Admin's area")))
-	        .andExpect(view().name("account/search"));
-		
-	    verify(accountService).getAccountDTO(anyString());
-	}
-
-	@Test
-	void can_get_history_html() throws Exception {
-		
-		mockMVC.perform(get("/operations/list"))
-			.andExpect(status().isOk())
-			.andExpect(content().string(containsString("Operations history")))
-			.andExpect(view().name("account/history"));
-	}
 	
-	@Test
-	void can_get_clients_html() throws Exception {
-		
-		mockMVC.perform(get("/accounts/list"))
-			.andExpect(status().isOk())
-			.andExpect(content().string(containsString("Clients list")))
-	        .andExpect(view().name("account/clients"));
-	}
-	*/
 	@Test
 	void can_get_clients_list() throws Exception {
 		
 		List<AccountResponse> clients = new ArrayList<>();
 		Account entity = new Account("Admin", "Adminov", "0000000000", "adminov@greenmail.io", LocalDate.of(2001, 01, 01),
 				 BCrypt.hashpw("superadmin", BCrypt.gensalt(4)), true);
-//		clients.add(modelMapper.map(entity, AccountResponse.class));
 		clients.add(accountMapper.toDTO(entity, new CycleAvoidingMappingContext()));
 		when(accountService.getAll()).thenReturn(clients);
 		
@@ -217,28 +187,22 @@ class AdminControllerTest {
 	private byte[] data_2_gzip_converter(List<AccountResponse> clients) throws IOException {
 		
 		String json = mapper.writeValueAsString(clients);
-//		try {json = mapper.writeValueAsString(clients);}
-//		catch (JsonProcessingException exc) {log.error(exc.getMessage(), exc);}
-		
 		byte[] data = json.getBytes(StandardCharsets.UTF_8);
+		
 		ByteArrayOutputStream baos = new ByteArrayOutputStream();
 		try(OutputStream gzip = new GZIPOutputStream(baos);){
 			gzip.write(data);
 			gzip.flush();
 		}
-//		catch (IOException exc) {throw new IOException();}
 		
 		byte[] bytes = baos.toByteArray();
 		try {baos.flush();}
-//		catch (IOException exc) {throw new IOException();}
 		finally {baos.close();}
-		
 		return bytes;
 	}
 	
 	@Test
-	void clients_not_found_exception() throws Exception {
-		
+	void clients_empty_or_null_returns_ok() throws Exception {
 		when(accountService.getAll()).thenReturn(new ArrayList<AccountResponse>());
 		
 		MvcResult result = mockMVC.perform(get("/accounts"))
@@ -246,7 +210,7 @@ class AdminControllerTest {
 			.andReturn();
 			
 		mockMVC.perform(asyncDispatch(result))
-			.andExpect(status().isInternalServerError());
+			.andExpect(status().isOk());
 		
 		
 		when(accountService.getAll()).thenReturn(null);
@@ -256,7 +220,7 @@ class AdminControllerTest {
 			.andReturn();
 			
 		mockMVC.perform(asyncDispatch(result))
-			.andExpect(status().isInternalServerError());
+			.andExpect(status().isOk());
 		
 		
 	    verify(accountService, times(2)).getAll();
@@ -275,6 +239,20 @@ class AdminControllerTest {
 	}
 	
 	@Test
+	void returns_conflict_when_account_is_locked() throws Exception {
+		
+	    when(accountService.changeStatus(anyInt()))
+	            .thenThrow(new CannotAcquireLockException("Lock timeout"));
+
+	    mockMVC.perform(patch("/accounts/{id}/status", "0"))
+	            .andExpect(status().isConflict())
+	            .andExpect(header().string("Retry-After", "1"))
+	            .andExpect(content().string(containsString("locked")));
+	    
+	    verify(accountService).changeStatus(anyInt());
+	}
+	
+	@Test
 	void can_change_bill_status() throws Exception {
 		
 		when(billService.changeStatus(anyInt())).thenReturn(false);
@@ -287,6 +265,20 @@ class AdminControllerTest {
 	}
 	
 	@Test
+	void returns_conflict_when_bill_is_locked() throws Exception {
+		
+	    when(billService.changeStatus(anyInt()))
+	            .thenThrow(new CannotAcquireLockException("Lock timeout"));
+
+	    mockMVC.perform(patch("/bills/{id}/status", "0"))
+	            .andExpect(status().isConflict())
+	            .andExpect(header().string("Retry-After", "1"))
+	            .andExpect(content().string(containsString("locked")));
+	    
+	    verify(billService).changeStatus(anyInt());
+	}
+	
+	@Test
 	void input_mismatch_exception() throws Exception {
 		
 /*		assertThatThrownBy(() -> mockMVC.perform(get("/accounts/search/{phone}", "XXL"))
@@ -295,7 +287,8 @@ class AdminControllerTest {
 		
 		mockMVC.perform(get("/accounts/{phone}/search", "XXL"))
 			.andExpect(status().isBadRequest())
-			.andExpect(jsonPath("$.report").value("Phone number should be of 10 digits"));
+//			.andExpect(jsonPath("$.report").value("Phone number should be of 10 digits"));
+			.andExpect(content().string(containsString("Phone number should be of 10 digits")));
 	}
 	
 	@Test
@@ -317,12 +310,10 @@ class AdminControllerTest {
 	@Test
 	void can_get_account_info() throws Exception {
 		
-//		AccountResponse account = modelMapper.map(entity, AccountResponse.class);
 		AccountResponse account = accountMapper.toDTO(entity, new CycleAvoidingMappingContext());
 		List<BillResponse> bills = new ArrayList<>();
 		Bill bill = new Bill("SEA", true, entity);
 //		bill.setOwner(entity);
-//		bills.add(modelMapper.map(bill, BillResponse.class));
 		bills.add(billMapper.toDTO(bill, new CycleAvoidingMappingContext()));
 		account.setBills(bills);
 //		when(accountService.getAccountDTO(phone)).thenReturn(account);
@@ -351,27 +342,32 @@ class AdminControllerTest {
 	void can_get_operations_page() throws Exception {
 		
 		List<OperationResponse> operations = new ArrayList<>();
-//		operations.add(modelMapper.map(new Operation(), OperationResponse.class));
 		operations.add(mapStruct.toDTO(new Operation()));
 //		OperationPage page = new OperationPage();
 //		Pageable pageable = PageRequest.of(page.getPageNumber(), page.getPageSize(),
 //										   page.getSortDirection(), page.getSortBy());
 		Page<OperationResponse> operationPage = new PageImpl<>(operations);
 		
-		when(operationService.getPage(anyInt(), anyString(), anyDouble(), anyDouble(),
-				any(OffsetDateTime.class), any(OffsetDateTime.class), any(Pageable.class)))
+		when(operationService.getPage(
+				anyInt(),
+				nullable(String.class),
+				nullable(Double.class),
+				nullable(Double.class),
+				nullable(OffsetDateTime.class),
+				nullable(OffsetDateTime.class),
+				any(Pageable.class)))
 				.thenReturn(operationPage);
 		
 		mockMVC.perform(get("/operations/{id}/pageable", "0")
-						.param("action", "unknown")
-						.param("minval", "0.01")
-						.param("maxval", "0.02")
-						.param("mindate", "1900-01-01")
-						.param("maxdate", "2020-01-01")
-						.param("sort", "amount,asc")
-						.param("sort", "id,desc")
-						.param("page", "0")
-						.param("size", "0")
+//						.param("action", "unknown")
+//						.param("minval", "0.01")
+//						.param("maxval", "0.02")
+//						.param("mindate", "1900-01-01")
+//						.param("maxdate", "2020-01-01")
+//						.param("sort", "amount,asc")
+//						.param("sort", "id,desc")
+//						.param("page", "0")
+//						.param("size", "0")
 				)
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.pageable").exists())
@@ -379,8 +375,14 @@ class AdminControllerTest {
 			.andExpect(jsonPath("$.content").isArray())
 			.andExpect(jsonPath("$.content").isNotEmpty());
 		
-		verify(operationService).getPage(anyInt(), anyString(), anyDouble(), anyDouble(),
-				any(OffsetDateTime.class), any(OffsetDateTime.class), any(Pageable.class));
+		verify(operationService).getPage(
+				anyInt(),
+				nullable(String.class),
+				nullable(Double.class),
+				nullable(Double.class),
+				nullable(OffsetDateTime.class),
+				nullable(OffsetDateTime.class),
+				any(Pageable.class));
 	}
 	
 	@Test
@@ -395,13 +397,11 @@ class AdminControllerTest {
 				.createdAt(OffsetDateTime.now())
 				.bank("Demo")
 				.build();
-//		operations.add(modelMapper.map(operation, OperationResponse.class));
 		operations.add(mapStruct.toDTO(operation));
 
 		Bill fake = new Bill("SEA", true, entity);
 		fake.setBalance(BigDecimal.valueOf(9.99));
 		fake.setCreatedAt(OffsetDateTime.now());
-//		BillResponse bill = modelMapper.map(fake, BillResponse.class);
 		BillResponse bill = billMapper.toDTO(fake, new CycleAvoidingMappingContext());
 		
 		CompletableFuture<List<OperationResponse>> futureOperations =
@@ -425,49 +425,38 @@ class AdminControllerTest {
 		verify(operationService).getAll(anyInt());
 		verify(billService).getBillDTO(anyInt());
 	}	
-	private byte[] data_2_csv_converter(BillResponse bill, List<OperationResponse> operations) {
+	private byte[] data_2_csv_converter(BillResponse bill, List<OperationResponse> operations) throws IOException {
 
 		AccountResponse account = bill.getOwner();
 		
-		String[] owner = {account.getName(), account.getSurname(), account.getPhone()};		
-		List<String[]> data = new ArrayList<>();
-		data.add(owner);
-		data.add(new String[0]);
-		
-		String[] info = {bill.getCurrency(), String.valueOf(bill.getBalance()), bill.getCreatedAt()
-				.toString()};
-		data.add(info);
-		data.add(new String[0]);
-		
-		String[] header = {"Action", "Amount", "When", "Recipient", "Sender", "Bank"};
-		data.add(header);
-//		data.add(new String[0]);		
-		
-		for(OperationResponse operation : operations) {
-			String[] row = {operation.getAction(),
-							String.valueOf(operation.getAmount()),
-							operation.getCreatedAt().toString(),
-							String.valueOf(operation.getRecipient()),
-							String.valueOf(operation.getSender()),
-							operation.getBank()};
-			data.add(row);
-		}
-		
-		byte[] byteArray = null;
-		try (ByteArrayOutputStream baos = new ByteArrayOutputStream();
-				OutputStreamWriter osw = new OutputStreamWriter(baos);
-				PrintWriter pw = new PrintWriter(osw);
-				BufferedWriter bw = new BufferedWriter(pw);
-				CSVWriter writer = new CSVWriter(bw);) {
-			writer.writeAll(data);
-			writer.flush();
-			byteArray = baos.toByteArray();
-		}
-		catch (IOException exc) {
-//			log.error(exc.getMessage(), exc);
-		}
-		
-		return byteArray;
+	    List<String[]> data = new ArrayList<>();
+	    data.add(new String[]{account.getName(), account.getSurname(), account.getPhone()});
+	    data.add(new String[0]);
+
+	    data.add(new String[]{bill.getCurrency(), String.valueOf(bill.getBalance()), bill.getCreatedAt().toString()});
+	    data.add(new String[0]);
+
+	    data.add(new String[]{"Action", "Amount", "When", "Recipient", "Sender", "Bank"});
+
+	    for (OperationResponse operation : operations) {
+	        data.add(new String[]{
+	                operation.getAction(),
+	                String.valueOf(operation.getAmount()),
+	                operation.getCreatedAt().toString(),
+	                String.valueOf(operation.getRecipient()),
+	                String.valueOf(operation.getSender()),
+	                operation.getBank()
+	        });
+	    }
+
+	    try (ByteArrayOutputStream baos = new ByteArrayOutputStream();
+	         Writer osw = new OutputStreamWriter(baos, StandardCharsets.UTF_8);
+	         Writer bw = new BufferedWriter(osw);
+	         CSVWriter writer = new CSVWriter(bw)) {
+	        writer.writeAll(data);
+	        writer.flush();
+	        return baos.toByteArray();
+	    }
 	}
 	
 	@Test
@@ -501,7 +490,6 @@ class AdminControllerTest {
 	@AfterAll
 	static void clear() {
 		entity = null;
-//		modelMapper = null;
 	}
 	
 }

@@ -45,8 +45,8 @@ public class JWTFilter extends OncePerRequestFilter {
 		
 		if(header != null && header.startsWith("Bearer ")) {
 			
-			String jwt = header.substring(7);
-			jwt.trim();			
+			String jwt = header.substring(7).trim();
+//			jwt.trim();
 			if(jwt.isEmpty()) {
 			    response.resetBuffer();
 				response.sendError(HttpServletResponse.SC_EXPECTATION_FAILED);
