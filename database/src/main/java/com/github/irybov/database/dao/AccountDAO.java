@@ -36,12 +36,13 @@ public class AccountDAO {
 	}
 
 	public Account getAccount(String phone) {
-		return entityManager.createQuery("SELECT a FROM Account a WHERE a.phone=:phone",
-				Account.class)
+		return (Account) entityManager.createQuery("SELECT a FROM Account a WHERE a.phone=:phone", Account.class)
 				.setParameter("phone", phone)
 //				.setMaxResults(1)
 //				.getResultStream().findFirst().orElse(null);
-				.getSingleResult();
+		        .unwrap(org.hibernate.query.Query.class)
+		        .getSingleResultOrNull();
+//				.getSingleResult();
 	}
 		
 	public Account getAccountForUpdate(int id) {
@@ -86,21 +87,25 @@ public class AccountDAO {
 	}
 	
 	public Account getWithBills(String phone) {
-		return entityManager.createQuery("SELECT a FROM Account a LEFT JOIN FETCH a.bills WHERE a.phone=:phone",
+		return (Account) entityManager.createQuery("SELECT a FROM Account a LEFT JOIN FETCH a.bills WHERE a.phone=:phone",
 				Account.class)
 				.setParameter("phone", phone)
 //				.setMaxResults(1)
 //				.getResultStream().findFirst().orElse(null);
-				.getSingleResult();
+		        .unwrap(org.hibernate.query.Query.class)
+		        .getSingleResultOrNull();
+//				.getSingleResult();
 	}
 	
 	public Account getWithRoles(String phone) {
-		Account account = entityManager.createQuery("SELECT a FROM Account a WHERE a.phone=:phone",
+		Account account = (Account) entityManager.createQuery("SELECT a FROM Account a WHERE a.phone=:phone",
 				Account.class)
 				.setParameter("phone", phone)
 //				.setMaxResults(1)
 //				.getResultStream().findFirst().orElse(null);
-				.getSingleResult();
+		        .unwrap(org.hibernate.query.Query.class)
+		        .getSingleResultOrNull();
+//				.getSingleResult();
 		if(account != null) Hibernate.initialize(account.getRoles());		
 		return account;
 	}

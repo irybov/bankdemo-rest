@@ -8,6 +8,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.stereotype.Component;
@@ -68,6 +69,7 @@ public class JWTFilter extends OncePerRequestFilter {
 				            			roles.stream()
 				            				 .map(SimpleGrantedAuthority::new)
 				            				 .collect(Collectors.toList()));
+			            token.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
 //			            token.setAuthenticated(true);
 			            SecurityContextHolder.getContext().setAuthentication(token);
 			        }

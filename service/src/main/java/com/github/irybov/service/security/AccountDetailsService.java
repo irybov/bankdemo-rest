@@ -43,7 +43,7 @@ public class AccountDetailsService implements UserDetailsService {
 	        default:
 	            throw new IllegalStateException("Unsupported impl mode: " + mode);
 	    }
-	    if (!account.isActive()) throw new DisabledException("User is disabled");
+//	    if (!account.isActive()) throw new DisabledException("User is disabled");
 	    return new AccountDetails(account);
 	}
 	

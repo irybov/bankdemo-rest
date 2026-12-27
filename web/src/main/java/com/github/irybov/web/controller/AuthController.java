@@ -13,6 +13,7 @@ import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Controller;
 import org.springframework.util.ConcurrentReferenceHashMap;
 import org.springframework.validation.BindingResult;
@@ -42,6 +43,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.mail.MessagingException;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -89,10 +91,13 @@ public class AuthController extends BaseController {
 		 @ApiResponse(responseCode = "404", content = @Content(mediaType = MediaType.TEXT_PLAIN_VALUE))})
 	@PostMapping(value = "/login", produces = MediaType.APPLICATION_JSON_VALUE)
 	@ResponseBody
-	public String getCode(@Valid @RequestBody LoginRequest loginRequest) {
+	public String getCode(@Valid @RequestBody LoginRequest loginRequest, HttpServletRequest request) {
 		
-		authenticationManager.authenticate(new UsernamePasswordAuthenticationToken
-				 (loginRequest.getPhone(), loginRequest.getPassword()));
+	    UsernamePasswordAuthenticationToken authRequest = 
+	            new UsernamePasswordAuthenticationToken(loginRequest.getPhone(), loginRequest.getPassword());
+	    authRequest.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+		authenticationManager.authenticate(authRequest);
+		
 		AccountDetails details = accountDetailsService.loadUserByUsername(loginRequest.getPhone());
 		String code = emailService.sendVerificationCode(details.getAccount().getEmail());
 		otpCache.put(code, loginRequest);

@@ -85,8 +85,8 @@ public class LoginListener {
         }
         UsernamePasswordAuthenticationToken token = (UsernamePasswordAuthenticationToken) event.getSource();
 
-        String sourceIp = null;
-        if (token.getDetails() instanceof WebAuthenticationDetails) {
+        String sourceIp = "0.0.0.0";
+        if (token.getDetails() instanceof WebAuthenticationDetails webDetails && webDetails.getRemoteAddress() != null) {
             sourceIp = ((WebAuthenticationDetails) token.getDetails()).getRemoteAddress();
         }
 
