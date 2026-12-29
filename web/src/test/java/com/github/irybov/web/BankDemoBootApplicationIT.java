@@ -9,7 +9,8 @@ import static org.hamcrest.CoreMatchers.is;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -21,11 +22,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -51,6 +50,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.TestInstance.Lifecycle;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
@@ -62,6 +63,8 @@ import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.context.ApplicationContext;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.dao.CannotAcquireLockException;
+import org.springframework.data.domain.Page;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -80,8 +83,10 @@ import org.springframework.security.test.context.support.WithAnonymousUser;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -101,7 +106,9 @@ import com.github.irybov.database.jpa.AccountJPA;
 import com.github.irybov.service.domain.ActiveImpl;
 import com.github.irybov.service.domain.ImplMode;
 import com.github.irybov.service.dto.AccountRequest;
+import com.github.irybov.service.dto.AccountResponse;
 import com.github.irybov.service.dto.BillRequest;
+import com.github.irybov.service.dto.BillResponse;
 import com.github.irybov.service.dto.LoginRequest;
 import com.github.irybov.service.dto.OperationRequest;
 import com.github.irybov.service.dto.OperationResponse;
@@ -112,7 +119,7 @@ import com.github.irybov.service.security.AccountDetailsService;
 import com.github.irybov.service.service.AccountService;
 import com.github.irybov.service.service.BillService;
 import com.github.irybov.service.service.OperationService;
-import com.github.irybov.web.misc.RestPage;
+import com.github.irybov.web.misc.SseNotificationRegistry;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.client.WireMock;
 import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
@@ -120,6 +127,7 @@ import com.icegreen.greenmail.configuration.GreenMailConfiguration;
 import com.icegreen.greenmail.junit5.GreenMailExtension;
 import com.icegreen.greenmail.util.GreenMailUtil;
 import com.icegreen.greenmail.util.ServerSetupTest;
+import com.zaxxer.hikari.HikariDataSource;
 
 import jakarta.mail.internet.MimeMessage;
 import jakarta.persistence.EntityManager;
@@ -139,6 +147,7 @@ public class BankDemoBootApplicationIT {
 //    	.withReuse(true)
     	.withUsername("postgres")
     	.withPassword("2309");
+    
     @DynamicPropertySource
     static void registerPgProperties(DynamicPropertyRegistry registry) {
     	registry.add("spring.datasource.driver-class-name", postgres::getDriverClassName);
@@ -156,9 +165,14 @@ public class BankDemoBootApplicationIT {
 
 	@Autowired
 	private ObjectMapper mapper;
-	@Autowired
+	
+	@MockitoSpyBean
 	@Qualifier("accountServiceAlias")
 	private AccountService accountService;
+	
+	@MockitoSpyBean
+	@Qualifier("billServiceAlias")
+	private BillService billService;
 
 	private static WireMockServer wireMockServer;
 	
@@ -728,6 +742,9 @@ public class BankDemoBootApplicationIT {
 		private TestRestTemplate restTemplate;
 		
 		@Autowired
+		private PlatformTransactionManager transactionManager;
+		
+		@Autowired
 		private DataSource dataSource;
 		private ResourceDatabasePopulator populator;
 		
@@ -806,44 +823,137 @@ public class BankDemoBootApplicationIT {
 				.andExpect(content().contentType(MediaType.APPLICATION_OCTET_STREAM_VALUE));
 		}
 		
-		@Disabled
-		@Test
-		void clients_not_found_exception() throws Exception {
-			
-			MvcResult result = mockMVC.perform(get("/accounts"))
-				.andExpect(request().asyncStarted())
-				.andReturn();
-					
-			mockMVC.perform(asyncDispatch(result))
-				.andExpect(status().isInternalServerError());
+		@ParameterizedTest
+		@NullAndEmptySource
+		void clients_empty_or_null_returns_ok(List<AccountResponse> emptyClients) throws Exception {
+		    doReturn(emptyClients).when(accountService).getAll();
+
+		    MvcResult result = mockMVC.perform(get("/accounts").accept(MediaType.APPLICATION_OCTET_STREAM))
+		            .andExpect(request().asyncStarted())
+		            .andReturn();
+
+		    mockMVC.perform(asyncDispatch(result))
+		            .andExpect(status().isOk())
+		            .andExpect(content().contentType(MediaType.APPLICATION_OCTET_STREAM_VALUE))
+		            .andExpect(header().string(HttpHeaders.CONTENT_ENCODING, "gzip"));
 		}
 	    
 		@Test
 		void can_change_account_status() throws Exception {
 			
-			mockMVC.perform(patch("/accounts/{id}/status", "1").with(csrf()))
+			mockMVC.perform(patch("/accounts/{id}/status", "1"))
 				.andExpect(status().isOk())
 				.andExpect(content().string(containsString("false")));
+		}
+		
+		@Test
+		@Transactional(propagation = Propagation.NOT_SUPPORTED)
+		void returns_conflict_when_account_is_locked() throws Exception {
+		    int targetAccountId = 1;
+		    CountDownLatch lockAcquired = new CountDownLatch(1);
+		    CountDownLatch releaseLock = new CountDownLatch(1);
+		    ExecutorService executor = Executors.newSingleThreadExecutor();
+
+		    try {
+		        Future<?> lockerTask = executor.submit(() -> {
+		            TransactionTemplate txTemplate = new TransactionTemplate(transactionManager);
+		            txTemplate.executeWithoutResult(status -> {
+		                accountService.lockForUpdate(targetAccountId);
+		                lockAcquired.countDown();
+		                try {
+		                    releaseLock.await(10, TimeUnit.SECONDS);
+		                }
+		                catch (InterruptedException e) {
+		                    Thread.currentThread().interrupt();
+		                }
+		            });
+		        });
+
+		        assertTrue(lockAcquired.await(5, TimeUnit.SECONDS), "Background thread failed to acquire lock");
+
+		        mockMVC.perform(patch("/accounts/{id}/status", targetAccountId))
+		                .andExpect(status().isConflict())
+		                .andExpect(header().string("Retry-After", "1"))
+		                .andExpect(content().string(containsString("locked")));
+
+		        releaseLock.countDown();
+		        lockerTask.get(5, TimeUnit.SECONDS);
+		    }
+		    finally {
+		        executor.shutdownNow();
+		        if (dataSource instanceof HikariDataSource) {
+		            ((HikariDataSource) dataSource).getHikariPoolMXBean().softEvictConnections();
+		        }
+		    }
 		}
 
 		@Test
 		void can_change_bill_status() throws Exception {
 			
-			mockMVC.perform(patch("/bills/{id}/status", "1").with(csrf()))
+			mockMVC.perform(patch("/bills/{id}/status", "1"))
 				.andExpect(status().isOk())
 				.andExpect(content().string(containsString("false")));
+		}
+		
+		@Test
+		void returns_conflict_on_lock_exception() throws Exception {
+		    doThrow(new CannotAcquireLockException("Simulated lock timeout"))
+		            .when(billService).changeStatus(1);
+
+		    mockMVC.perform(patch("/bills/{id}/status", "1"))
+		            .andExpect(status().isConflict())
+		            .andExpect(content().string(containsString("locked")));
+		}
+
+		@Test
+		@Transactional(propagation = Propagation.NOT_SUPPORTED)
+		void returns_conflict_when_bill_is_locked() throws Exception {
+		    int targetBillId = 1;
+		    CountDownLatch lockAcquired = new CountDownLatch(1);
+		    CountDownLatch releaseLock = new CountDownLatch(1);
+		    ExecutorService executor = Executors.newSingleThreadExecutor();
+
+		    try {
+		        Future<?> lockerTask = executor.submit(() -> {
+		            TransactionTemplate txTemplate = new TransactionTemplate(transactionManager);
+		            txTemplate.executeWithoutResult(status -> {
+		                billService.lockForUpdate(targetBillId);
+		                lockAcquired.countDown();
+		                try {
+		                    releaseLock.await(10, TimeUnit.SECONDS);
+		                }
+		                catch (InterruptedException e) {
+		                    Thread.currentThread().interrupt();
+		                }
+		            });
+		        });
+
+		        assertTrue(lockAcquired.await(5, TimeUnit.SECONDS), "Background thread failed to acquire lock");
+
+		        mockMVC.perform(patch("/bills/{id}/status", targetBillId))
+		                .andExpect(status().isConflict())
+		                .andExpect(header().string("Retry-After", "1"))
+		                .andExpect(content().string(containsString("locked")));
+
+		        releaseLock.countDown();
+		        lockerTask.get(5, TimeUnit.SECONDS);
+		    }
+		    finally {
+		        executor.shutdownNow();
+		        if (dataSource instanceof HikariDataSource) {
+		            ((HikariDataSource) dataSource).getHikariPoolMXBean().softEvictConnections();
+		        }
+		    }
 		}
 				
 		@Test
 		void input_mismatch_exception() throws Exception {
-			
 /*			assertThatThrownBy(() -> mockMVC.perform(get("/accounts/search/{phone}", "XXL"))
 					.andExpect(status().isInternalServerError()))
 					.hasCause(new InputMismatchException("Phone number should be of 10 digits"));*/
-			
 			mockMVC.perform(get("/accounts/{phone}/search", "XXL"))
 				.andExpect(status().isBadRequest())
-				.andExpect(jsonPath("$.report").value("Phone number should be of 10 digits"));
+				.andExpect(content().string(containsString("Phone number should be of 10 digits")));
 		}
 		
 		@Test
@@ -875,23 +985,7 @@ public class BankDemoBootApplicationIT {
 
 		@Test
 		void can_get_operations_page() throws Exception {
-/* 			
-			mockMVC.perform(get("/operations/{id}/pageable", "1")
-							// .param("minval", "99.99")
-							// .param("maxval", "500.01")
-							.param("sort", "amount,asc")
-							.param("sort", "id,desc")
-							.param("page", "0")
-							.param("size", "2")
-					)
-				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.pageable").exists())
-				.andExpect(jsonPath("$.sort").exists())
-//				.andExpect(jsonPath("$['sort']['sorted']").value("true"))
-				.andExpect(jsonPath("$.content").isArray())
-				.andExpect(jsonPath("$.content.length()", is(2)))
-				.andDo(print());
- */
+			
 		    HttpHeaders headers = new HttpHeaders();
 		    String token = generateJWT();
 		    headers.add(HttpHeaders.AUTHORIZATION, "Bearer " + token);
@@ -904,11 +998,11 @@ public class BankDemoBootApplicationIT {
 	          .queryParam("page", 0)
 	          .queryParam("size", 2);
 			
-	        ResponseEntity<RestPage<OperationResponse>> response = 
+	        ResponseEntity<Page<OperationResponse>> response = 
 	        		restTemplate.exchange(uriBuilder.toUriString(), HttpMethod.GET, entity, 
-	        				new ParameterizedTypeReference<RestPage<OperationResponse>>(){});
+	        				new ParameterizedTypeReference<Page<OperationResponse>>(){});
 	        assertEquals(response.getStatusCode(), org.springframework.http.HttpStatus.OK);
-	        assertEquals(response.getBody().content().size(), 2);
+	        assertEquals(response.getBody().getContent().size(), 2);
 		}
 		
 		@Test
@@ -954,6 +1048,9 @@ public class BankDemoBootApplicationIT {
 		@Autowired
 		private TestRestTemplate testRestTemplate;
 		
+		@Autowired
+		private SseNotificationRegistry registry;
+		
 		private static final String PHONE = "1111111111";
 		
 		@Value("${server.address}")
@@ -962,6 +1059,30 @@ public class BankDemoBootApplicationIT {
 		private int port;
 		@Value("${external.payment-service}")
 		private String externalURL;
+		
+		@Test
+		void authenticatedClientReceivesSsePayloadWithoutEventName() throws Exception {
+		    MvcResult mvcResult = mockMVC.perform(get("/bills/notify")
+		                    .accept(MediaType.TEXT_EVENT_STREAM))
+		            .andExpect(request().asyncStarted())
+		            .andReturn();
+
+		    registry.send(PHONE, "{\"id\":1,\"income\":50.0}");
+		    registry.complete(PHONE);
+
+		    mockMVC.perform(asyncDispatch(mvcResult))
+		            .andExpect(status().isOk())
+		            .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_EVENT_STREAM))
+		            .andExpect(content().string(containsString("data:{\"id\":1,\"income\":50.0}")));
+		}
+
+		@WithAnonymousUser
+		@Test
+		void anonymousUserCannotSubscribeToSse() throws Exception {
+		    mockMVC.perform(get("/bills/notify")
+		                    .accept(MediaType.TEXT_EVENT_STREAM))
+		            .andExpect(status().isForbidden());
+		}
 		
 		@Test
 		void can_get_client_info() throws Exception {
@@ -987,6 +1108,14 @@ public class BankDemoBootApplicationIT {
 			.andExpect(status().isForbidden())
 			.andExpect(result -> assertEquals("Security restricted information", 
 					   result.getResolvedException().getMessage()));
+			
+		    PasswordRequest pwDTO = new PasswordRequest("supervixen", "japanrocks");
+		    mockMVC.perform(patch("/accounts/{phone}", "5555555555")
+		            .contentType(MediaType.APPLICATION_JSON)
+		            .content(mapper.writeValueAsString(pwDTO)))
+		    .andExpect(status().isForbidden())
+		    .andExpect(result -> assertEquals("Security restricted information", 
+		               result.getResolvedException().getMessage()));
 		}
 		
 		@Test
@@ -1058,25 +1187,16 @@ public class BankDemoBootApplicationIT {
 							  ("Target bill with id: " + 777 + " not found")));
 		}
 		
-		@Disabled
 		@Test
 		void wrong_format_input() throws Exception {
-			
-			mockMVC.perform(patch("/bills/{id}", "1")
-										.param("recipient", "XXX")
-									    .param("action", "transfer")
-									    .param("balance", "10.00")
-					)
-					.andExpect(status().isBadRequest())
-					.andExpect(model().size(4))
-					.andExpect(model().attribute("id", 1))
-					.andExpect(model().attribute("action", "transfer"))
-					.andExpect(model().attribute("balance", "10.00"))
-					.andExpect(model().attribute("message", "Please provide correct bill number"))
-					.andExpect(view().name("bill/transfer"));
+		    mockMVC.perform(patch("/bills/{id}", "1")
+		                    .param("recipient", "XXX")
+		                    .param("action", "transfer")
+		                    .param("balance", "10.00"))
+		            .andExpect(status().isBadRequest())
+		            .andExpect(content().string("Please provide correct bill number"));
 		}
 
-		
 		@Test
 		void success_password_change() throws Exception {
 			
@@ -1262,7 +1382,7 @@ public class BankDemoBootApplicationIT {
 								    .param("balance", "10.00")
 								    .param("amount", "0.00")
 				)
-				.andExpect(status().isInternalServerError())
+				.andExpect(status().isBadRequest())
 				.andExpect(content().string(containsString
 						("Amount of money should be higher than zero")));
 			
@@ -1271,7 +1391,7 @@ public class BankDemoBootApplicationIT {
 								    .param("balance", "10.00")
 								    .param("amount", "0.00")
 				)
-				.andExpect(status().isInternalServerError())
+				.andExpect(status().isBadRequest())
 				.andExpect(content().string(containsString
 						("Amount of money should be higher than zero")));
 			
@@ -1282,7 +1402,7 @@ public class BankDemoBootApplicationIT {
 								    .param("bank", "Penkov")
 								    .param("recipient", "22")
 				)
-				.andExpect(status().isInternalServerError())
+				.andExpect(status().isBadRequest())
 				.andExpect(content().string(containsString
 						("Amount of money should be higher than zero")));
 			
@@ -1293,7 +1413,7 @@ public class BankDemoBootApplicationIT {
 							)
 				.andExpect(status().isBadRequest())
 				.andExpect(content().string(containsString
-						("Amount of money should be higher than zero")));
+						("Amount of money should be at least 0.01")));
 			
 			wireMockServer.verify(WireMock.exactly(1), 
 					WireMock.postRequestedFor(WireMock.urlPathEqualTo("/verify")));
@@ -1312,9 +1432,9 @@ public class BankDemoBootApplicationIT {
 								    .param("balance", "10.00")
 								    .param("amount", "10.01")
 				)
-				.andExpect(status().isInternalServerError())
+				.andExpect(status().isBadRequest())
 				.andExpect(content().string(containsString
-						("Not enough money to complete operation")));
+						("Not enough money on bill 1")));
 			
 			mockMVC.perform(patch("/bills/{id}", "1")
 								    .param("action", "external")
@@ -1323,9 +1443,9 @@ public class BankDemoBootApplicationIT {
 								    .param("bank", "Penkov")
 								    .param("recipient", "22")
 				)
-				.andExpect(status().isInternalServerError())
+				.andExpect(status().isBadRequest())
 				.andExpect(content().string(containsString
-						("Not enough money to complete operation")));
+						("Not enough money on bill 1")));
 			
 			wireMockServer.verify(WireMock.exactly(1), 
 					WireMock.postRequestedFor(WireMock.urlPathEqualTo("/verify")));
@@ -1334,43 +1454,46 @@ public class BankDemoBootApplicationIT {
 		@Test
 		void same_bill_id_exception() throws Exception {
 			
-			wireMockServer.stubFor(WireMock.post(WireMock.urlEqualTo("/verify"))
-					.willReturn(WireMock.aResponse()
-					.withStatus(HttpStatus.OK_200)
-					.withBody("Data has been verified")));
-			
 			mockMVC.perform(patch("/bills/{id}", "1")
 				    			.param("recipient", "1")
 							    .param("action", "transfer")
 							    .param("balance", "10.00")
 							    .param("amount", "10.00")
 			)
-			.andExpect(status().isInternalServerError())
+			.andExpect(status().isBadRequest())
 			.andExpect(content().string(containsString
 					("Source and target bills should not be the same")));
-			
-			mockMVC.perform(patch("/bills/{id}", "1")
-							    .param("action", "external")
-							    .param("balance", "10.00")
-							    .param("amount", "5.00")
-							    .param("bank", "Penkov")
-							    .param("recipient", "1")
-			)
-			.andExpect(status().isInternalServerError())
-			.andExpect(content().string(containsString
-					("Source and target bills should not be the same")));
-			
-			OperationRequest dto = new OperationRequest(777, 777, "SEA", 0.01, "Demo");
-			mockMVC.perform(post("/bills/external").header("Origin", externalURL)
-													.contentType(MediaType.APPLICATION_JSON)
-													.content(mapper.writeValueAsString(dto))
-							)
-				.andExpect(status().isInternalServerError())
-				.andExpect(content().string(containsString
-						("Source and target bills should not be the same")));
-			
-			wireMockServer.verify(WireMock.exactly(1), 
-					WireMock.postRequestedFor(WireMock.urlPathEqualTo("/verify")));
+		}
+		
+		@Test
+		void external_same_bill_number_allowed() throws Exception {
+		    wireMockServer.stubFor(WireMock.post(WireMock.urlEqualTo("/verify"))
+		            .willReturn(WireMock.aResponse()
+		                    .withStatus(HttpStatus.OK_200)
+		                    .withBody("Data has been verified")));
+
+		    mockMVC.perform(patch("/bills/{id}", "1")
+		                    .param("action", "external")
+		                    .param("balance", "10.00")
+		                    .param("amount", "5.00")
+		                    .param("bank", "Penkov")
+		                    .param("recipient", "1"))
+		            .andExpect(status().isOk())
+		            .andExpect(content().string(containsString("Done!")));
+
+		    OperationRequest dto = new OperationRequest(1, 1, "USD", 0.01, "Demo");
+		    mockMVC.perform(post("/bills/external")
+		                    .header(HttpHeaders.ORIGIN, externalURL)
+		                    .contentType(MediaType.APPLICATION_JSON)
+		                    .content(mapper.writeValueAsString(dto)))
+		            .andExpect(status().isOk())
+		            .andExpect(content().string(containsString("Successfully received")));
+
+		    wireMockServer.verify(WireMock.exactly(1),
+		            WireMock.postRequestedFor(WireMock.urlPathEqualTo("/verify")));
+
+		    BillResponse updated = billService.getBillDTO(1);
+		    assertThat(updated.getBalance()).isEqualByComparingTo("5.01");
 		}
 		
 		@Test
@@ -1387,9 +1510,9 @@ public class BankDemoBootApplicationIT {
 										.param("balance", "10.00")
 										.param("amount", "10.00")
 					)
-					.andExpect(status().isInternalServerError())
+					.andExpect(status().isBadRequest())
 					.andExpect(content().string(containsString
-							("Wrong currency type of the target bill")));
+							("Wrong currency type of the bill 2")));
 			
 			mockMVC.perform(patch("/bills/{id}", "1")
 									    .param("action", "external")
@@ -1407,9 +1530,9 @@ public class BankDemoBootApplicationIT {
 													.contentType(MediaType.APPLICATION_JSON)
 													.content(mapper.writeValueAsString(dto))
 							)
-				.andExpect(status().isInternalServerError())
+				.andExpect(status().isBadRequest())
 				.andExpect(content().string(containsString
-						("Wrong currency type of the target bill")));
+						("Wrong currency type of the bill 2")));
 			
 			wireMockServer.verify(WireMock.exactly(1), 
 					WireMock.postRequestedFor(WireMock.urlPathEqualTo("/verify")));
@@ -1425,9 +1548,9 @@ public class BankDemoBootApplicationIT {
 							)
 				.andExpect(status().isBadRequest())
 				.andExpect(content().string(containsString("Sender's bill number should be less than 10 digits length")))
-				.andExpect(content().string(containsString("Recepient's bill number should be positive")))
+				.andExpect(content().string(containsString("Recipient's bill number should be positive")))
 				.andExpect(content().string(containsString("Currency code should be 3 capital characters length")))
-				.andExpect(content().string(containsString("Amount of money should be higher than zero")));
+				.andExpect(content().string(containsString("Amount of money should be at least 0.01")));
 			
 			dto = new OperationRequest(null, null, " ", null, null);
 			mockMVC.perform(post("/bills/external").header("Origin", externalURL)
@@ -1436,19 +1559,10 @@ public class BankDemoBootApplicationIT {
 							)
 				.andExpect(status().isBadRequest())
 				.andExpect(content().string(containsString("Sender must not be null")))
-				.andExpect(content().string(containsString("Recepient must not be null")))
+				.andExpect(content().string(containsString("Recipient must not be null")))
 				.andExpect(content().string(containsString("Currency must not be blank")))
 				.andExpect(content().string(containsString("Amount must not be null")))
 				.andExpect(content().string(containsString("Bank name must not be blank")));
-		}
-		
-		@Test
-		void establish_emitter() throws Exception {
-//			mockMVC.perform(get("/bills/notify")).andExpect(status().isCreated());
-			mockMVC.perform(get("/bills/notify")).andExpect(status().isOk());
-/*			ResponseBodyEmitter emitter = testRestTemplate.getForObject(("/bills/notify"), 
-					ResponseBodyEmitter.class);
-			assertThat(emitter).isNotNull();*/
 		}
 		
 		@WithAnonymousUser

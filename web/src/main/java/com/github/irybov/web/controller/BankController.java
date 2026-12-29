@@ -105,8 +105,7 @@ public class BankController extends BaseController {
 		
 		try(Scanner scanner = new Scanner(new FileReader(file))) {
 			while(scanner.hasNextLine()) {
-				String line = scanner.nextLine();
-				line.trim();
+				String line = scanner.nextLine().trim();
 				if(line.length() == 3) {
 					Currency currency = Currency.getInstance(line.toUpperCase());
 					currencies.add(currency);
@@ -282,8 +281,7 @@ public class BankController extends BaseController {
 				}
 				else {
 					log.warn(result.getBody());
-					return new ResponseEntity<String>(result.getBody(), 
-							HttpStatus.valueOf(result.getStatusCode().value()));
+					return new ResponseEntity<String>(result.getBody(), HttpStatus.valueOf(result.getStatusCode().value()));
 				}
 			}
 			catch(ResourceAccessException exc) {
@@ -295,10 +293,17 @@ public class BankController extends BaseController {
 	}
 	
 	@Operation(description = "Recieves incoming payment from external system")
-	@ApiResponses(value = 
-		{@ApiResponse(responseCode = "200", description = "Successfully received", content = @Content(mediaType = "text/plain")), 
-		 @ApiResponse(responseCode = "400", content = @Content(array = @ArraySchema(schema = @Schema(implementation = String.class)))),
-		 @ApiResponse(responseCode = "500", content = @Content(mediaType = "text/plain"))})
+	@ApiResponses(value = {
+		    @ApiResponse(responseCode = "200", description = "Successfully received",
+		        content = @Content(mediaType = "text/plain")),
+		    @ApiResponse(responseCode = "400", description = "Validation or payment processing error",
+		        content = {
+		            @Content(mediaType = "application/json",
+		                array = @ArraySchema(schema = @Schema(implementation = String.class))),
+		            @Content(mediaType = "text/plain",
+		                schema = @Schema(implementation = String.class))
+		        })
+		})
 	@CrossOrigin(originPatterns = "${external.payment-service}", methods = {RequestMethod.OPTIONS, RequestMethod.POST})
 	@RequestMapping(path = "/bills/external",
 					consumes = {MediaType.APPLICATION_JSON_VALUE, MediaType.APPLICATION_XML_VALUE},
@@ -334,12 +339,22 @@ public class BankController extends BaseController {
 	@Operation(description = "Submits password's change")
 	@ApiResponses(value = 
 		{@ApiResponse(responseCode = "200", description = "Password changed", content = @Content(mediaType = "text/plain")), 
-		 @ApiResponse(responseCode = "400", content = @Content(array = @ArraySchema(schema = @Schema(implementation = String.class)))),
-		 @ApiResponse(responseCode = "409", description = "Current password mismatch", content = @Content(mediaType = "text/plain"))})
+		 @ApiResponse(responseCode = "400", content = @Content
+		 	(array = @ArraySchema(schema = @Schema(implementation = String.class)))),
+		 @ApiResponse(responseCode = "403", description = "Security restricted information", 
+		 	content = @Content(mediaType = "text/plain")),
+		 @ApiResponse(responseCode = "409", description = "Current password mismatch", 
+		 	content = @Content(mediaType = "text/plain"))})
 	@PreAuthorize("hasRole('CLIENT') or hasRole('ADMIN')")
 	@PatchMapping("/accounts/{phone}")
 	public ResponseEntity<String> submitPassword(@PathVariable String phone, 
 			@Valid @RequestBody PasswordRequest passwordRequest) {
+		
+	    String current = authentication().getName();
+	    if(!current.equals(phone)) {
+	        log.warn("User {} tries to get protected information about {}", current, phone);
+	        throw new PrivacyException("Security restricted information");
+	    }
 		
 		if(!accountService.comparePassword(passwordRequest.getOldPassword(), phone)) {
 			log.warn("User {} fails to confirm current password", authentication().getName());

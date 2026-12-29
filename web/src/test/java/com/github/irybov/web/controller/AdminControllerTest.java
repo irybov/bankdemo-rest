@@ -280,14 +280,11 @@ class AdminControllerTest {
 	
 	@Test
 	void input_mismatch_exception() throws Exception {
-		
 /*		assertThatThrownBy(() -> mockMVC.perform(get("/accounts/search/{phone}", "XXL"))
 				.andExpect(status().isInternalServerError()))
 				.hasCause(new InputMismatchException("Phone number should be of 10 digits"));*/
-		
 		mockMVC.perform(get("/accounts/{phone}/search", "XXL"))
 			.andExpect(status().isBadRequest())
-//			.andExpect(jsonPath("$.report").value("Phone number should be of 10 digits"));
 			.andExpect(content().string(containsString("Phone number should be of 10 digits")));
 	}
 	

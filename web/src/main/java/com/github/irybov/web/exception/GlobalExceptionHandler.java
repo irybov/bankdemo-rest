@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import com.github.irybov.service.exception.PaymentException;
+import com.github.irybov.web.controller.AdminController;
 import com.github.irybov.web.controller.AuthController;
 import com.github.irybov.web.controller.BankController;
 
@@ -28,7 +29,7 @@ import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
 
-@RestControllerAdvice(basePackageClasses = {BankController.class, AuthController.class})
+@RestControllerAdvice(assignableTypes = {BankController.class, AuthController.class, AdminController.class})
 @Slf4j
 public class GlobalExceptionHandler {
 
@@ -54,8 +55,22 @@ public class GlobalExceptionHandler {
 		return errors;
 	}
 	
+	@ResponseStatus(HttpStatus.BAD_REQUEST)
+	@ExceptionHandler(NumberFormatException.class)
+	String handleNumberFormatException(NumberFormatException exc) {
+	    log.warn("Invalid number format: {}", exc.getMessage());
+	    return "Please provide correct bill number";
+	}
+	
+	@ResponseStatus(HttpStatus.BAD_REQUEST)
+	@ExceptionHandler(PaymentException.class)
+	String handlePaymentException(PaymentException exc) {
+	    log.warn("Payment processing error: {}", exc.getMessage());
+	    return exc.getMessage();
+	}
+	
 	@ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
-	@ExceptionHandler(value = {PaymentException.class, PersistenceException.class, DataAccessException.class})
+	@ExceptionHandler(value = {PersistenceException.class, DataAccessException.class})
 	String handleRuntimeException(RuntimeException exc) {
 		log.warn(exc.getMessage(), exc);
 		return exc instanceof DataAccessException
@@ -90,14 +105,18 @@ public class GlobalExceptionHandler {
     }
 
     private boolean isLockTimeoutOrConcurrencyError(Throwable ex) {
-        if (ex instanceof PessimisticLockingFailureException) {
-            return true;
-        }
         Throwable current = ex;
         while (current != null) {
+            if (current instanceof PessimisticLockingFailureException
+                    || current instanceof jakarta.persistence.LockTimeoutException
+                    || current instanceof jakarta.persistence.PessimisticLockException) {
+                return true;
+            }
             String msg = current.getMessage();
             if (msg != null && (msg.contains("Concurrent update in table")
                     || msg.contains("is locked by tx")
+                    || msg.contains("lock timeout")
+                    || msg.contains("deadlock detected")
                     || msg.contains("Unable to rollback against JDBC Connection"))) {
                 return true;
             }
